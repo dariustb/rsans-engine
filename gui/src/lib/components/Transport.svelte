@@ -11,7 +11,7 @@
   const seconds = $derived(ws.durationMs > 0 ? ws.durationMs / 1000 : EMPTY_SECONDS);
   const trackWidth = $derived(seconds * PX_PER_SECOND);
   const ticks = $derived(Array.from({ length: Math.floor(seconds / 5) + 1 }, (_, i) => i * 5));
-  const canPlay = $derived(ws.project !== null && ws.durationMs > 0 && !ws.running);
+  const canPlay = $derived(ws.canPlay);
 
   function seekFromPointer(event: MouseEvent) {
     const track = event.currentTarget as HTMLElement;
@@ -34,15 +34,24 @@
 <section aria-label="Playback and timeline" class="flex h-[78px] shrink-0 select-none border-t border-line bg-panel">
   <div class="flex w-44 shrink-0 flex-col justify-center gap-1.5 border-r border-line px-2.5">
     <div class="flex items-center gap-1">
-      <button class="btn btn-icon" disabled={!canPlay} aria-label={ws.playback === "playing" ? "Pause" : "Play"} onclick={() => ws.togglePlayback()}>
-        <Icon name={ws.playback === "playing" ? "pause" : "play"} />
+      <button
+        class="btn btn-icon"
+        disabled={!canPlay}
+        aria-label={ws.playback === "playing" || ws.audioLoading ? "Pause" : "Play"}
+        onclick={() => ws.togglePlayback()}
+      >
+        <Icon name={ws.playback === "playing" || ws.audioLoading ? "pause" : "play"} />
       </button>
       <button class="btn btn-icon" disabled={!canPlay || ws.playback === "stopped"} aria-label="Stop" onclick={() => ws.stopPlayback()}>
         <Icon name="stop" />
       </button>
     </div>
     <div class="tabular text-[12px] text-dim">
-      <span class="text-fg">{formatTime(ws.playheadMs)}</span> / {formatTime(ws.durationMs)}
+      {#if ws.audioLoading}
+        Loading audio…
+      {:else}
+        <span class="text-fg">{formatTime(ws.playheadMs)}</span> / {formatTime(ws.durationMs)}
+      {/if}
     </div>
   </div>
 

@@ -1,7 +1,8 @@
 // How the app talks to the engine. The events are those `rsans --json` prints
-// (see "Machine-readable output" in the readme), so connecting the real sidecar
-// means replacing the engine exported at the bottom of this file.
+// (see "Machine-readable output" in the readme).
 
+import { isTauri } from "@tauri-apps/api/core";
+import { sidecarEngine } from "./engine-sidecar";
 import { simulatedEngine } from "./engine-simulated";
 import type { EngineStep, ProjectFile, ValidationError } from "./project";
 
@@ -33,4 +34,6 @@ export interface Engine {
   ): EngineRun;
 }
 
-export const engine: Engine = simulatedEngine;
+// The sidecar in the app. In a plain browser (`npm run dev`) there's no
+// backend to run it, so runs are simulated there.
+export const engine: Engine = isTauri() ? sidecarEngine : simulatedEngine;

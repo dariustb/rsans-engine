@@ -1,8 +1,10 @@
+mod engine;
 mod fonts;
 
 use std::path::{Path, PathBuf};
 
 use tauri::ipc::Response;
+use tauri::{Manager, RunEvent};
 
 /// Where the engine's build puts the pronouncing dictionary, from the repository root.
 const CMUDICT: &str = "data/cmudict.dict";
@@ -87,10 +89,23 @@ fn read_font(path: String) -> Result<Response, String> {
     std::fs::read(&path).map(Response::new).map_err(|error| error.to_string())
 }
 
+/// The audio types the engine reads (AAC/M4A isn't one of them).
+const AUDIO_TYPES: [&str; 7] = ["wav", "flac", "ogg", "opus", "mp3", "aif", "aiff"];
+
+/// The song's audio file, for playing in the Lyrics view.
+#[tauri::command(async)]
+fn read_audio(path: String) -> Result<Response, String> {
+    if !has_extension(&path, &AUDIO_TYPES) {
+        return Err("Not an audio file type the engine reads".to_owned());
+    }
+    std::fs::read(&path).map(Response::new).map_err(|error| error.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(engine::Runs::default())
         .setup(|_| {
             // Reading every font takes a moment, so it's ready before it's needed
             std::thread::spawn(fonts::library);
@@ -103,10 +118,18 @@ pub fn run() {
             standard_font,
             inspect_font,
             read_cover,
-            read_font
+            read_font,
+            read_audio,
+            engine::engine_run,
+            engine::engine_control
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                engine::stop_all(&app.state::<engine::Runs>());
+            }
+        });
 }
 
 #[cfg(test)]
@@ -131,6 +154,15 @@ mod tests {
 
         assert_eq!(image::guess_format(&bytes).unwrap(), image::ImageFormat::Png);
         fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn only_audio_types_are_read_as_audio() {
+        let error = |path: &str| read_audio(path.to_owned()).err().unwrap();
+        assert!(error("/etc/passwd").contains("Not an audio"));
+        assert!(error("song.m4a").contains("Not an audio"));
+        // Upper-case extensions count; this one fails only because it isn't there
+        assert!(!error("/no/such/song.FLAC").contains("Not an audio"));
     }
 
     #[test]

@@ -2,6 +2,8 @@
 // selected word, the playhead and any running step.
 
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { untrack } from "svelte";
+import { AudioPlayer } from "./audio-player";
 import { standardFont, type FontFace } from "./fonts.svelte";
 import { engine, type EngineEvent, type EngineRun } from "./engine";
 import { sampleProject } from "./engine-simulated";
@@ -84,6 +86,13 @@ class Workspace {
 
   playheadMs = $state(0);
   playback = $state<"stopped" | "playing" | "paused">("stopped");
+  audioLoading = $state(false);
+  private audioDurationMs = $state<number | null>(null);
+  // The song itself in the app. In a plain browser there's no backend to read
+  // the file, so a timer moves the playhead in silence instead.
+  private player = isTauri() ? new AudioPlayer() : null;
+  private playRequest = 0; // Counts plays, so a stopped one doesn't start once its audio loads
+  private playbackFrame: number | null = null;
   private playbackTimer: ReturnType<typeof setInterval> | null = null;
   private playbackLastTick = 0;
 
@@ -116,14 +125,24 @@ class Workspace {
   exportErrors = $derived(this.project ? validateForExport(this.project) : []);
   fullErrors = $derived(this.project ? validateForFull(this.project) : []);
 
-  // The song's length: measured if known, otherwise as far as the words go
+  // The song's length: measured by the engine or the player if known, otherwise as far as the words go
   durationMs = $derived.by(() => {
     const length = this.project?.audio.length;
     if (length) {
       return length * 1000;
     }
+    if (this.audioDurationMs) {
+      return this.audioDurationMs;
+    }
     return this.tokens.length > 0 ? this.tokens[this.tokens.length - 1].endMs : 0;
   });
+
+  // In the app the song can play before its length is known: it's measured as it loads
+  canPlay = $derived(
+    this.project !== null &&
+      !this.running &&
+      (this.durationMs > 0 || (this.player !== null && this.project.audio.path.trim() !== "")),
+  );
 
   // Rhyme groups in use, with the indexes of their words
   groups = $derived.by(() => {
@@ -543,7 +562,24 @@ class Workspace {
     }
   }
 
-  // --- Playback. Moves the playhead; there's no sound until the engine is connected.
+  // --- Playback
+
+  constructor() {
+    if (this.player) {
+      this.player.onEnded = () => this.stopPlayback();
+    }
+    // A different audio file, or project, stops the song and loads the new one when next played
+    $effect.root(() => {
+      $effect(() => {
+        void this.project?.audio.path;
+        untrack(() => {
+          this.stopPlayback();
+          this.player?.unload();
+          this.audioDurationMs = null;
+        });
+      });
+    });
+  }
 
   // Words highlighted right now: only while the song plays or is paused
   isBeingSung(token: Token): boolean {
@@ -551,15 +587,76 @@ class Workspace {
   }
 
   togglePlayback() {
-    if (this.playback === "playing") {
+    if (this.playback === "playing" || this.audioLoading) {
       this.pausePlayback();
     } else {
-      this.play();
+      void this.play();
     }
   }
 
-  private play() {
-    if (!this.project || this.durationMs <= 0 || this.running) {
+  private async play() {
+    if (!this.project || this.running) {
+      return;
+    }
+    const player = this.player;
+    if (!player) {
+      this.playSilently();
+      return;
+    }
+    const path = this.project.audio.path.trim();
+    if (!path) {
+      this.notify("Choose the song's audio file on the Project step to play it.");
+      return;
+    }
+
+    const request = ++this.playRequest;
+    if (!player.isLoaded(path)) {
+      this.audioLoading = true;
+      try {
+        await player.load(path);
+      } catch (error) {
+        if (request === this.playRequest) {
+          this.notify(`Can't play the audio file: ${error instanceof Error ? error.message : String(error)}`);
+        }
+        return;
+      } finally {
+        if (request === this.playRequest) {
+          this.audioLoading = false;
+        }
+      }
+      if (request !== this.playRequest) {
+        return;
+      }
+      this.audioDurationMs = player.durationMs;
+    }
+
+    if (this.playheadMs >= this.durationMs) {
+      this.playheadMs = 0;
+    }
+    player.play(this.playheadMs);
+    this.playback = "playing";
+    this.followPlayer();
+  }
+
+  // Moves the playhead with the song, once per frame drawn
+  private followPlayer() {
+    const player = this.player;
+    if (!player || this.playbackFrame !== null) {
+      return;
+    }
+    const step = () => {
+      if (this.playback !== "playing") {
+        this.playbackFrame = null;
+        return;
+      }
+      this.playheadMs = player.positionMs();
+      this.playbackFrame = requestAnimationFrame(step);
+    };
+    this.playbackFrame = requestAnimationFrame(step);
+  }
+
+  private playSilently() {
+    if (this.durationMs <= 0) {
       return;
     }
     this.playback = "playing";
@@ -574,20 +671,32 @@ class Workspace {
     }, 40);
   }
 
-  private clearPlaybackTimer() {
+  // Stops whatever moves the playhead, including a play still loading its audio
+  private halt() {
+    this.playRequest += 1;
+    this.audioLoading = false;
     if (this.playbackTimer) {
       clearInterval(this.playbackTimer);
       this.playbackTimer = null;
     }
+    if (this.playbackFrame !== null) {
+      cancelAnimationFrame(this.playbackFrame);
+      this.playbackFrame = null;
+    }
   }
 
   private pausePlayback() {
-    this.clearPlaybackTimer();
-    this.playback = "paused";
+    this.halt();
+    if (this.player?.playing) {
+      this.player.pause();
+      this.playheadMs = this.player.positionMs();
+    }
+    this.playback = this.playback === "stopped" ? "stopped" : "paused";
   }
 
   stopPlayback() {
-    this.clearPlaybackTimer();
+    this.halt();
+    this.player?.stop();
     this.playback = "stopped";
     this.playheadMs = 0;
   }
@@ -595,7 +704,9 @@ class Workspace {
   seek(ms: number) {
     this.playheadMs = Math.min(Math.max(ms, 0), this.durationMs);
     this.playbackLastTick = performance.now();
-    if (this.playback === "stopped") {
+    if (this.player?.playing) {
+      this.player.play(this.playheadMs);
+    } else if (this.playback === "stopped") {
       this.playback = "paused";
     }
   }
@@ -607,9 +718,10 @@ class Workspace {
       return;
     }
     const token = this.tokens[this.selectedWord];
-    this.clearPlaybackTimer();
+    this.halt();
+    this.player?.pause();
     this.playheadMs = token ? token.startMs : 0;
-    this.play();
+    void this.play();
   }
 }
 
