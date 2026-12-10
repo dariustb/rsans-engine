@@ -30,14 +30,29 @@
 :root {
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0.2 0 0 0 -0.07'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23n)'/%3E%3C/svg%3E");
   --grain-under: #0e0f12;
+
+  /* A soft mesh of pink and blue glowing through the grain: a pink glow at the
+     top left and a blue one low on the right, with fainter ones in the other
+     corners, all kept clear of the bars at the bottom that would hide them. Pinned to the window, so it runs on unbroken behind every
+     panel that shows the grain. */
+  --glow-pink: 236 102 170;
+  --glow-blue: 84 132 255;
+  --grain-layers:
+    var(--grain),
+    radial-gradient(55% 60% at 10% 12%, rgb(var(--glow-pink) / 0.14), transparent 70%),
+    radial-gradient(55% 60% at 90% 72%, rgb(var(--glow-blue) / 0.18), transparent 70%),
+    radial-gradient(40% 45% at 85% 10%, rgb(var(--glow-blue) / 0.08), transparent 70%),
+    radial-gradient(40% 40% at 22% 78%, rgb(var(--glow-pink) / 0.07), transparent 70%);
+  --grain-sizes: 200px 200px, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
 }
 
 /* The darkest background with its grain, for the large areas of the workspace.
    Text boxes and logs stay flat, so the grain never sits behind text. */
 @utility bg-grain {
   background-color: var(--grain-under);
-  background-image: var(--grain);
-  background-size: 200px 200px;
+  background-image: var(--grain-layers);
+  background-size: var(--grain-sizes);
+  background-attachment: fixed;
 }
 
 @layer base {
@@ -45,8 +60,10 @@
   body {
     height: 100%;
     overflow: hidden;
-    background: var(--grain-under) var(--grain) repeat;
-    background-size: 200px 200px;
+    background-color: var(--grain-under);
+    background-image: var(--grain-layers);
+    background-size: var(--grain-sizes);
+    background-attachment: fixed;
     color: var(--color-fg);
     font-family: var(--font-sans);
     /* Every size in the app is relative to this one, so it all scales together */
