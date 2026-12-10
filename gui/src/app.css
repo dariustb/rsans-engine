@@ -1,1 +1,116 @@
 @import "tailwindcss";
+
+@theme {
+  --color-base: #141518;
+  --color-panel: #1b1d21;
+  --color-raised: #25282d;
+  --color-hover: #2e3137;
+  --color-line: #2d3036;
+  --color-line-strong: #43474f;
+  --color-fg: #ebe9e4;
+  --color-dim: #a9aaa8;
+  --color-faint: #8b8d8f;
+  /* The clay of the header box in rendered videos */
+  --color-accent: #d98b71;
+  --color-accent-strong: #eba88f;
+  --color-on-accent: #24130c;
+  --color-ok: #84c596;
+  --color-warn: #e5b960;
+  --color-bad: #ef8a82;
+  --color-bad-line: #906566;
+  --font-sans: system-ui, -apple-system, "Segoe UI", "Noto Sans", Ubuntu, Cantarell, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "DejaVu Sans Mono", "Liberation Mono", monospace;
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+    background: var(--color-base);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    color-scheme: dark;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-line-strong);
+    border: 2px solid transparent;
+    background-clip: content-box;
+    border-radius: 6px;
+  }
+
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.55);
+  }
+}
+
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    height: 1.9rem;
+    padding: 0 0.7rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 4px;
+    background: var(--color-raised);
+    white-space: nowrap;
+    cursor: default;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--color-hover);
+  }
+  .btn:disabled {
+    opacity: 0.45;
+  }
+  .btn-primary {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    font-weight: 600;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-accent-strong);
+  }
+  .btn-icon {
+    width: 1.9rem;
+    padding: 0;
+  }
+
+  .input {
+    width: 100%;
+    min-width: 0;
+    height: 1.9rem;
+    padding: 0 0.5rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 4px;
+    background: var(--color-base);
+  }
+  .input[aria-invalid="true"] {
+    border-color: var(--color-bad-line);
+  }
+
+  .panel-title {
+    color: var(--color-faint);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

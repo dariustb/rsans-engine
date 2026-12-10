@@ -1,0 +1,181 @@
+// The project, exactly as it's stored in a .rsans file and read by the engine.
+
+export interface Token {
+  id: number;
+  text: string;
+  startMs: number;
+  endMs: number;
+  lineIndex: number;
+  rhymeIndex: number | null;
+}
+
+export interface ProjectFile {
+  header: {
+    fontName: string;
+    fontPath: string;
+    title: string;
+    titleSize: number;
+    artist: string;
+    artistSize: number;
+    media: string;
+  };
+  audio: { path: string; length: number | null };
+  video: { width: number; height: number; background: string };
+  layout: { fontName: string; fontPath: string; fontSize: number; lineHeight: number };
+  model: { path: string };
+  cmudict: string | null;
+  colorSwatch: string[];
+  tokens: Token[];
+}
+
+export interface ValidationError {
+  field: string; // Dotted path matching the JSON keys, e.g. "audio.path"
+  message: string;
+}
+
+export type EngineStep = "analyze" | "rhyme" | "export";
+
+// The same starting values as the engine's defaultProject()
+export function defaultProject(): ProjectFile {
+  return {
+    header: { fontName: "", fontPath: "", title: "", titleSize: 64, artist: "", artistSize: 36, media: "" },
+    audio: { path: "", length: null },
+    video: { width: 1080, height: 1920, background: "white" },
+    layout: { fontName: "", fontPath: "", fontSize: 48, lineHeight: 60 },
+    model: { path: "" },
+    cmudict: null,
+    colorSwatch: ["#FF8800", "#00AAFF", "#AA55FF", "#33CC66", "#FF3366", "#FFCC00"],
+    tokens: [],
+  };
+}
+
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+
+// Mirrors the engine's checks, with its messages, so the form can respond as
+// you type. It can't tell whether files exist: `rsans validate` replaces this
+// once the engine is connected.
+export const REQUIRED = "is required";
+
+function checkRequired(errors: ValidationError[], field: string, value: string | null) {
+  if (!value || value.trim() === "") {
+    errors.push({ field, message: REQUIRED });
+  }
+}
+
+function checkPositive(errors: ValidationError[], field: string, value: number) {
+  if (!(value > 0)) {
+    errors.push({ field, message: "must be greater than 0" });
+  }
+}
+
+function checkEven(errors: ValidationError[], field: string, value: number) {
+  if (value > 0 && value % 2 !== 0) {
+    errors.push({ field, message: "must be an even number" });
+  }
+}
+
+function checkAudio(p: ProjectFile, errors: ValidationError[]) {
+  checkRequired(errors, "audio.path", p.audio.path);
+}
+
+function checkModel(p: ProjectFile, errors: ValidationError[]) {
+  checkRequired(errors, "model.path", p.model.path);
+}
+
+function checkTokens(p: ProjectFile, errors: ValidationError[], required: boolean) {
+  if (required && p.tokens.length === 0) {
+    errors.push({ field: "tokens", message: "no lyrics yet; transcribe the song first" });
+  }
+  p.tokens.forEach((token, i) => {
+    if (token.text.trim() === "") {
+      errors.push({ field: `tokens[${i}].text`, message: "a word must not be empty" });
+    }
+  });
+}
+
+function checkVisuals(p: ProjectFile, errors: ValidationError[]) {
+  checkRequired(errors, "header.title", p.header.title);
+  checkPositive(errors, "header.titleSize", p.header.titleSize);
+  checkRequired(errors, "header.artist", p.header.artist);
+  checkPositive(errors, "header.artistSize", p.header.artistSize);
+  checkRequired(errors, "header.fontName", p.header.fontName);
+  checkRequired(errors, "header.fontPath", p.header.fontPath);
+  checkRequired(errors, "header.media", p.header.media);
+  checkPositive(errors, "video.width", p.video.width);
+  checkEven(errors, "video.width", p.video.width);
+  checkPositive(errors, "video.height", p.video.height);
+  checkEven(errors, "video.height", p.video.height);
+  checkRequired(errors, "video.background", p.video.background);
+  checkRequired(errors, "layout.fontName", p.layout.fontName);
+  checkRequired(errors, "layout.fontPath", p.layout.fontPath);
+  checkPositive(errors, "layout.fontSize", p.layout.fontSize);
+  checkPositive(errors, "layout.lineHeight", p.layout.lineHeight);
+}
+
+function checkColors(p: ProjectFile, errors: ValidationError[]) {
+  p.colorSwatch.forEach((color, i) => {
+    if (!HEX_COLOR.test(color)) {
+      errors.push({ field: `colorSwatch[${i}]`, message: `must be a #RRGGBB color, got: ${color}` });
+    }
+  });
+  if (p.tokens.some((t) => t.rhymeIndex !== null) && p.colorSwatch.length === 0) {
+    errors.push({ field: "colorSwatch", message: "needs at least one color when words have rhyme groups" });
+  }
+}
+
+export function validateForAnalyze(p: ProjectFile): ValidationError[] {
+  const errors: ValidationError[] = [];
+  checkAudio(p, errors);
+  checkModel(p, errors);
+  return errors;
+}
+
+export function validateForRhyme(p: ProjectFile): ValidationError[] {
+  const errors: ValidationError[] = [];
+  checkRequired(errors, "cmudict", p.cmudict);
+  checkTokens(p, errors, true);
+  return errors;
+}
+
+export function validateForExport(p: ProjectFile): ValidationError[] {
+  const errors: ValidationError[] = [];
+  checkVisuals(p, errors);
+  checkAudio(p, errors);
+  checkColors(p, errors);
+  checkTokens(p, errors, true);
+  return errors;
+}
+
+// Everything above, except that the run itself will produce the words
+export function validateForFull(p: ProjectFile): ValidationError[] {
+  const errors: ValidationError[] = [];
+  checkVisuals(p, errors);
+  checkAudio(p, errors);
+  checkModel(p, errors);
+  checkRequired(errors, "cmudict", p.cmudict);
+  checkColors(p, errors);
+  if (p.colorSwatch.length === 0) {
+    errors.push({ field: "colorSwatch", message: "needs at least one color" });
+  }
+  return errors;
+}
+
+// A rhyme group's color. Groups wrap around the swatch, as they do in the video.
+export function groupColor(swatch: string[], group: number): string {
+  return swatch.length > 0 ? swatch[group % swatch.length] : "#888888";
+}
+
+// Black or white, whichever reads better on a #RRGGBB background
+export function textOn(hex: string): string {
+  const value = parseInt(hex.slice(1), 16);
+  const luminance = 0.299 * (value >> 16) + 0.587 * ((value >> 8) & 255) + 0.114 * (value & 255);
+  return luminance > 140 ? "#000000" : "#ffffff";
+}
+
+export function formatTime(ms: number, precise = false): string {
+  const clamped = Math.max(0, ms);
+  const minutes = Math.floor(clamped / 60000);
+  const seconds = Math.floor(clamped / 1000) % 60;
+  const base = `${minutes}:${String(seconds).padStart(2, "0")}`;
+  return precise ? `${base}.${String(Math.floor(clamped % 1000)).padStart(3, "0")}` : base;
+}

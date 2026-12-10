@@ -1,0 +1,606 @@
+// Everything the editor is showing: the open project, the current step, the
+// selected word, the playhead and any running step.
+
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { engine, type EngineEvent, type EngineRun } from "./engine";
+import { sampleProject } from "./engine-simulated";
+import {
+  defaultProject,
+  validateForAnalyze,
+  validateForExport,
+  validateForFull,
+  validateForRhyme,
+  type EngineStep,
+  type ProjectFile,
+  type Token,
+  type ValidationError,
+} from "./project";
+
+// The bundled dictionary if it's there, so new projects can detect rhymes without asking
+async function findDefaultCmudict(): Promise<string | null> {
+  return isTauri() ? invoke<string | null>("default_cmudict").catch(() => null) : null;
+}
+
+export const STEPS = [
+  { id: "project", label: "Project" },
+  { id: "transcribe", label: "Transcribe" },
+  { id: "lyrics", label: "Lyrics" },
+  { id: "rhymes", label: "Rhymes" },
+  { id: "export", label: "Export" },
+] as const;
+
+export type StepId = (typeof STEPS)[number]["id"];
+export type StepState = "todo" | "done" | "attention" | "running";
+
+export type RunKind = "analyze" | "rhyme" | "export" | "full";
+
+const RUN_LABELS: Record<RunKind, string> = {
+  analyze: "Transcribe",
+  rhyme: "Detect rhymes",
+  export: "Export",
+  full: "Full run",
+};
+
+export interface RunState {
+  kind: RunKind;
+  label: string;
+  plan: EngineStep[];
+  step: EngineStep;
+  stage: string | null;
+  stagesSeen: string[];
+  fraction: number;
+  log: string[];
+  status: "running" | "paused" | "done" | "cancelled" | "failed";
+  error: string | null;
+}
+
+export type DialogId = "about" | "shortcuts";
+
+export interface ConfirmRequest {
+  title: string;
+  body: string;
+  confirmLabel: string;
+  action: () => void;
+}
+
+const NUDGE_LIMIT_MS = 1000; // Longest gap a new word fills
+
+class Workspace {
+  project = $state<ProjectFile | null>(null);
+  fileName = $state<string | null>(null); // Null until the project has been saved
+  step = $state<StepId>("project");
+  private savedSnapshot = $state("");
+
+  selectedWord = $state(0);
+  rhymesOutOfDate = $state(false);
+
+  playheadMs = $state(0);
+  playback = $state<"stopped" | "playing" | "paused">("stopped");
+  private playbackTimer: ReturnType<typeof setInterval> | null = null;
+  private playbackLastTick = 0;
+
+  run = $state<RunState | null>(null);
+  private engineRun: EngineRun | null = null;
+  exportPath = $state("");
+  exported = $state(false);
+
+  // Settings of this computer rather than the project
+  settings = $state({ ffmpegPath: "ffmpeg", whisperDir: "" });
+
+  showPreview = $state(true);
+  dialog = $state<DialogId | null>(null);
+  confirm = $state<ConfirmRequest | null>(null);
+  notice = $state("");
+  private noticeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  readonly engineConnected = engine.connected;
+
+  // --- What's derived from the project
+
+  dirty = $derived(this.project !== null && JSON.stringify(this.project) !== this.savedSnapshot);
+  running = $derived(this.run?.status === "running" || this.run?.status === "paused");
+  tokens = $derived<Token[]>(this.project?.tokens ?? []);
+  lineCount = $derived(new Set(this.tokens.map((t) => t.lineIndex)).size);
+  hasRhymes = $derived(this.tokens.some((t) => t.rhymeIndex !== null));
+
+  analyzeErrors = $derived(this.project ? validateForAnalyze(this.project) : []);
+  rhymeErrors = $derived(this.project ? validateForRhyme(this.project) : []);
+  exportErrors = $derived(this.project ? validateForExport(this.project) : []);
+  fullErrors = $derived(this.project ? validateForFull(this.project) : []);
+
+  // The song's length: measured if known, otherwise as far as the words go
+  durationMs = $derived.by(() => {
+    const length = this.project?.audio.length;
+    if (length) {
+      return length * 1000;
+    }
+    return this.tokens.length > 0 ? this.tokens[this.tokens.length - 1].endMs : 0;
+  });
+
+  // Rhyme groups in use, with the indexes of their words
+  groups = $derived.by(() => {
+    const groups = new Map<number, number[]>();
+    this.tokens.forEach((token, i) => {
+      if (token.rhymeIndex !== null) {
+        groups.set(token.rhymeIndex, [...(groups.get(token.rhymeIndex) ?? []), i]);
+      }
+    });
+    return [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([group, words]) => ({ group, words }));
+  });
+
+  displayName = $derived.by(() => {
+    if (!this.project) {
+      return "";
+    }
+    return this.fileName ?? (this.project.header.title.trim() || "Untitled project");
+  });
+
+  stepState(id: StepId): StepState {
+    if (!this.project) {
+      return "todo";
+    }
+    const running = this.run && this.running ? this.run.step : null;
+    switch (id) {
+      case "project":
+        return this.analyzeErrors.length > 0 ? "attention" : "done";
+      case "transcribe":
+        return running === "analyze" ? "running" : this.tokens.length > 0 ? "done" : "todo";
+      case "lyrics":
+        return this.tokens.length > 0 ? "done" : "todo";
+      case "rhymes":
+        if (running === "rhyme") {
+          return "running";
+        }
+        if (this.rhymesOutOfDate) {
+          return "attention";
+        }
+        return this.hasRhymes ? "done" : "todo";
+      case "export":
+        return running === "export" ? "running" : this.exported ? "done" : "todo";
+    }
+  }
+
+  // Problems with one setting, from any step's checks
+  errorsFor(field: string): string[] {
+    const messages = new Set<string>();
+    for (const list of [this.analyzeErrors, this.rhymeErrors, this.exportErrors, this.fullErrors]) {
+      for (const error of list) {
+        if (error.field === field) {
+          messages.add(error.message);
+        }
+      }
+    }
+    return [...messages];
+  }
+
+  // --- Notices and confirmation
+
+  notify(message: string) {
+    this.notice = message;
+    if (this.noticeTimer) {
+      clearTimeout(this.noticeTimer);
+    }
+    this.noticeTimer = setTimeout(() => (this.notice = ""), 7000);
+  }
+
+  // Runs an action that closes the project, asking first if that would lose anything
+  private leaveProject(action: () => void) {
+    if (this.running) {
+      this.notify("Wait for the running step to finish, or cancel it first.");
+      return;
+    }
+    if (!this.dirty) {
+      action();
+      return;
+    }
+    this.confirm = {
+      title: "Discard unsaved changes?",
+      body: `Your changes to ${this.displayName} haven't been saved.`,
+      confirmLabel: "Discard changes",
+      action,
+    };
+  }
+
+  acceptConfirm() {
+    const action = this.confirm?.action;
+    this.confirm = null;
+    action?.();
+  }
+
+  // --- Opening and closing
+
+  private open(project: ProjectFile, fileName: string | null, savedSnapshot: string) {
+    this.stopPlayback();
+    this.project = project;
+    this.fileName = fileName;
+    this.savedSnapshot = savedSnapshot;
+    this.step = "project";
+    this.selectedWord = 0;
+    this.rhymesOutOfDate = false;
+    this.exported = false;
+    this.exportPath = "";
+    this.run = null;
+  }
+
+  newProject() {
+    this.leaveProject(async () => {
+      const project = defaultProject();
+      project.cmudict = await findDefaultCmudict();
+      this.open(project, null, JSON.stringify(project));
+    });
+  }
+
+  openSampleProject() {
+    this.leaveProject(() => {
+      const project = sampleProject();
+      this.open(project, "county-line.rsans", JSON.stringify(project));
+    });
+  }
+
+  openProject() {
+    this.notify("Opening project files arrives with the engine connection. Try the sample project for now.");
+  }
+
+  save() {
+    if (this.project) {
+      this.notify("Saving arrives with the engine connection. Nothing has been written to disk.");
+    }
+  }
+
+  closeProject() {
+    this.leaveProject(() => {
+      this.stopPlayback();
+      this.project = null;
+      this.fileName = null;
+      this.run = null;
+    });
+  }
+
+  quit() {
+    this.leaveProject(async () => {
+      if (isTauri()) {
+        const { getCurrentWindow } = await import("@tauri-apps/api/window");
+        await getCurrentWindow().close();
+      }
+    });
+  }
+
+  goToStep(id: StepId) {
+    if (this.project) {
+      this.step = id;
+    }
+  }
+
+  // --- Running steps
+
+  canRun(kind: RunKind): boolean {
+    if (!this.project || this.running) {
+      return false;
+    }
+    switch (kind) {
+      case "analyze":
+        return this.analyzeErrors.length === 0;
+      case "rhyme":
+        return this.rhymeErrors.length === 0;
+      case "export":
+        return this.exportErrors.length === 0 && this.exportPath.trim() !== "";
+      case "full":
+        return this.fullErrors.length === 0 && this.exportPath.trim() !== "";
+    }
+  }
+
+  // What's stopping a step from running
+  errorsForRun(kind: RunKind): ValidationError[] {
+    const errors = {
+      analyze: this.analyzeErrors,
+      rhyme: this.rhymeErrors,
+      export: this.exportErrors,
+      full: this.fullErrors,
+    }[kind];
+    return errors;
+  }
+
+  suggestedExportPath(): string {
+    const base = (this.fileName ?? this.project?.header.title ?? "")
+      .replace(/\.rsans$/, "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    return base ? `${base}.mp4` : "";
+  }
+
+  // Starts a run, asking first if it would replace words you may have corrected
+  start(kind: RunKind) {
+    if (!this.canRun(kind)) {
+      return;
+    }
+    if ((kind === "analyze" || kind === "full") && this.tokens.length > 0) {
+      this.confirm = {
+        title: "Replace the words?",
+        body: "Transcribing again replaces the words, along with any corrections and rhyme groups you've made.",
+        confirmLabel: kind === "full" ? "Start full run" : "Transcribe again",
+        action: () => void this.execute(kind),
+      };
+      return;
+    }
+    void this.execute(kind);
+  }
+
+  private async execute(kind: RunKind) {
+    this.stopPlayback();
+    const plan: EngineStep[] = kind === "full" ? ["analyze", "rhyme", "export"] : [kind];
+    const run: RunState = {
+      kind,
+      label: RUN_LABELS[kind],
+      plan,
+      step: plan[0],
+      stage: null,
+      stagesSeen: [],
+      fraction: 0,
+      log: [],
+      status: "running",
+      error: null,
+    };
+    this.run = run;
+
+    for (const step of plan) {
+      const state = this.run;
+      if (!state || !this.project) {
+        return;
+      }
+      state.step = step;
+      state.stage = null;
+      state.stagesSeen = [];
+      state.fraction = 0;
+
+      const output = step === "export" ? this.exportPath : null;
+      const snapshot = JSON.parse(JSON.stringify(this.project)) as ProjectFile;
+      this.engineRun = engine.run(step, snapshot, output, (event) => this.onEngineEvent(event));
+      const result = await this.engineRun.finished;
+      this.engineRun = null;
+
+      const current = this.run;
+      if (!result || !this.project || !current || current.status === "cancelled" || current.status === "failed") {
+        return;
+      }
+      if (step === "analyze") {
+        this.project.tokens = result.tokens;
+        this.project.audio.length = result.audio.length;
+        this.selectedWord = 0;
+        this.rhymesOutOfDate = false;
+        this.exported = false;
+      } else if (step === "rhyme") {
+        this.project.tokens = result.tokens;
+        this.rhymesOutOfDate = false;
+        this.exported = false;
+      } else {
+        this.exported = true;
+      }
+    }
+
+    if (this.run) {
+      this.run.status = "done";
+    }
+  }
+
+  private onEngineEvent(event: EngineEvent) {
+    const run = this.run;
+    if (!run) {
+      return;
+    }
+    switch (event.event) {
+      case "stage":
+        run.stage = event.stage;
+        run.stagesSeen = [...run.stagesSeen, event.stage];
+        run.fraction = 0;
+        break;
+      case "progress":
+        run.fraction = event.fraction;
+        break;
+      case "log":
+        run.log = [...run.log, event.message].slice(-500);
+        break;
+      case "error":
+        run.status = "failed";
+        run.error = event.message;
+        break;
+      case "cancelled":
+        run.status = "cancelled";
+        break;
+      case "done":
+        break;
+    }
+  }
+
+  pauseRun() {
+    if (this.run?.status === "running") {
+      this.engineRun?.pause();
+      this.run.status = "paused";
+    }
+  }
+
+  resumeRun() {
+    if (this.run?.status === "paused") {
+      this.engineRun?.resume();
+      this.run.status = "running";
+    }
+  }
+
+  cancelRun() {
+    this.engineRun?.resume();
+    this.engineRun?.cancel();
+  }
+
+  // --- Editing words. Waits while a step runs, since it replaces the words.
+
+  selectWord(index: number) {
+    if (this.tokens.length > 0) {
+      this.selectedWord = Math.min(Math.max(index, 0), this.tokens.length - 1);
+    }
+  }
+
+  setWordText(index: number, text: string) {
+    const token = this.tokens[index];
+    if (token && !this.running && token.text !== text) {
+      token.text = text;
+      this.wordsChanged();
+    }
+  }
+
+  setWordRhyme(index: number, group: number | null) {
+    const token = this.tokens[index];
+    if (token && !this.running) {
+      token.rhymeIndex = group;
+      this.exported = false;
+    }
+  }
+
+  newRhymeGroup(): number {
+    return this.tokens.reduce((next, t) => Math.max(next, (t.rhymeIndex ?? -1) + 1), 0);
+  }
+
+  nudgeWord(index: number, what: "start" | "end" | "move", deltaMs: number) {
+    const token = this.tokens[index];
+    if (!token || this.running) {
+      return;
+    }
+    const songEnd = this.project?.audio.length ? this.durationMs : Number.POSITIVE_INFINITY;
+    if (what === "start") {
+      token.startMs = Math.min(Math.max(token.startMs + deltaMs, 0), token.endMs);
+    } else if (what === "end") {
+      token.endMs = Math.min(Math.max(token.endMs + deltaMs, token.startMs), songEnd);
+    } else {
+      const shift = Math.min(Math.max(deltaMs, -token.startMs), songEnd - token.endMs);
+      token.startMs += shift;
+      token.endMs += shift;
+    }
+    this.exported = false;
+  }
+
+  deleteWord(index: number) {
+    if (!this.project || this.running || !this.tokens[index]) {
+      return;
+    }
+    this.project.tokens.splice(index, 1);
+    this.selectWord(index);
+    this.wordsChanged();
+  }
+
+  // Adds a word next to the selected one, on its line, with timing fitted from
+  // its neighbours in the same way as the engine's ProjectForm::insertToken
+  addWord(after: boolean): number | null {
+    if (!this.project || this.running || this.tokens.length === 0) {
+      return null;
+    }
+    const tokens = this.project.tokens;
+    const index = this.selectedWord + (after ? 1 : 0);
+    const lineIndex = tokens[this.selectedWord].lineIndex;
+    const before: Token | undefined = tokens[index - 1];
+    const next: Token | undefined = tokens[index];
+    const besideBefore = before !== undefined && (before.lineIndex === lineIndex || next === undefined || next.lineIndex !== lineIndex);
+
+    let startMs = 0;
+    let endMs = 0;
+    const gap = before && next ? next.startMs - before.endMs : 0;
+    if (gap > 0 && before && next) {
+      const length = Math.min(gap, NUDGE_LIMIT_MS);
+      startMs = besideBefore ? before.endMs : next.startMs - length;
+      endMs = startMs + length;
+    } else if (besideBefore && before) {
+      const middle = before.startMs + Math.floor((before.endMs - before.startMs) / 2);
+      startMs = middle;
+      endMs = before.endMs;
+      before.endMs = middle;
+    } else if (next) {
+      const middle = next.startMs + Math.floor((next.endMs - next.startMs) / 2);
+      startMs = next.startMs;
+      endMs = middle;
+      next.startMs = middle;
+    }
+
+    const id = tokens.reduce((highest, t) => Math.max(highest, t.id + 1), 0);
+    tokens.splice(index, 0, { id, text: "word", startMs, endMs, lineIndex, rhymeIndex: null });
+    this.selectedWord = index;
+    this.wordsChanged();
+    return index;
+  }
+
+  private wordsChanged() {
+    this.exported = false;
+    if (this.hasRhymes) {
+      this.rhymesOutOfDate = true;
+    }
+  }
+
+  // --- Playback. Moves the playhead; there's no sound until the engine is connected.
+
+  // Words highlighted right now: only while the song plays or is paused
+  isBeingSung(token: Token): boolean {
+    return this.playback !== "stopped" && token.startMs <= this.playheadMs && this.playheadMs < token.endMs;
+  }
+
+  togglePlayback() {
+    if (this.playback === "playing") {
+      this.pausePlayback();
+    } else {
+      this.play();
+    }
+  }
+
+  private play() {
+    if (!this.project || this.durationMs <= 0 || this.running) {
+      return;
+    }
+    this.playback = "playing";
+    this.playbackLastTick = performance.now();
+    this.playbackTimer = setInterval(() => {
+      const now = performance.now();
+      this.playheadMs += now - this.playbackLastTick;
+      this.playbackLastTick = now;
+      if (this.playheadMs >= this.durationMs) {
+        this.stopPlayback();
+      }
+    }, 40);
+  }
+
+  private clearPlaybackTimer() {
+    if (this.playbackTimer) {
+      clearInterval(this.playbackTimer);
+      this.playbackTimer = null;
+    }
+  }
+
+  private pausePlayback() {
+    this.clearPlaybackTimer();
+    this.playback = "paused";
+  }
+
+  stopPlayback() {
+    this.clearPlaybackTimer();
+    this.playback = "stopped";
+    this.playheadMs = 0;
+  }
+
+  seek(ms: number) {
+    this.playheadMs = Math.min(Math.max(ms, 0), this.durationMs);
+    this.playbackLastTick = performance.now();
+    if (this.playback === "stopped") {
+      this.playback = "paused";
+    }
+  }
+
+  // Space on a word: stops if playing, otherwise plays from that word
+  playFromWordOrStop() {
+    if (this.playback === "playing") {
+      this.stopPlayback();
+      return;
+    }
+    const token = this.tokens[this.selectedWord];
+    this.clearPlaybackTimer();
+    this.playheadMs = token ? token.startMs : 0;
+    this.play();
+  }
+}
+
+export const ws = new Workspace();
