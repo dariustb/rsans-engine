@@ -55,6 +55,12 @@
   background-attachment: fixed;
 }
 
+/* Cards that sit on the grain: the panel color, partly see-through so the grain
+   and glow show behind them. The text boxes in them stay solid. */
+@utility bg-card {
+  background-color: color-mix(in srgb, var(--color-panel) 40%, transparent);
+}
+
 @layer base {
   html,
   body {

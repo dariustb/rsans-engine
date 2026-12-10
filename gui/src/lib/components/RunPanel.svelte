@@ -46,7 +46,7 @@
 </script>
 
 {#if run}
-  <section class="rounded border border-line bg-panel" aria-label="{run.label} progress">
+  <section class="rounded border border-line bg-card" aria-label="{run.label} progress">
     <div class="flex items-center justify-between gap-3 border-b border-line px-3 py-2">
       <div class="font-semibold">
         {run.label}

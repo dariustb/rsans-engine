@@ -20,7 +20,7 @@
     <p class="mt-1 text-dim">Renders an MP4 with the song, the cover and the lyrics burned in.</p>
   </div>
 
-  <dl class="grid grid-cols-[7rem_minmax(0,1fr)] gap-y-1 rounded border border-line bg-panel px-3 py-2">
+  <dl class="grid grid-cols-[7rem_minmax(0,1fr)] gap-y-1 rounded border border-line bg-card px-3 py-2">
     <dt class="text-dim">Size</dt>
     <dd class="tabular">{project.video.width} × {project.video.height}</dd>
     <dt class="text-dim">Length</dt>

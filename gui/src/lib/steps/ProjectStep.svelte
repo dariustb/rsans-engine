@@ -21,7 +21,7 @@
   const IMAGE = { name: "Images", extensions: ["png", "jpg", "jpeg", "bmp", "gif", "tga"] };
   const AUDIO = { name: "Audio", extensions: ["wav", "flac", "ogg", "opus", "mp3", "aiff", "aif"] };
 
-  const SECTION = "rounded border border-line bg-panel p-3";
+  const SECTION = "rounded border border-line bg-card p-3";
   const HEADING = "panel-title mb-1.5";
 </script>
 
