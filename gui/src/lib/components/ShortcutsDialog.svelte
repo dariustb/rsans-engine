@@ -16,6 +16,15 @@
       ],
     },
     {
+      title: "Timeline",
+      keys: [
+        ["Ctrl+scroll", "Zoom around the pointer"],
+        ["Ctrl+= / Ctrl+-", "Zoom in / out"],
+        ["Ctrl+0", "Show the whole song"],
+        ["Scroll", "Move along the timeline"],
+      ],
+    },
+    {
       title: "On a word (Lyrics and Rhymes)",
       keys: [
         ["Arrow keys", "Move between words"],
