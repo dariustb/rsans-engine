@@ -3,7 +3,8 @@
   import { ws } from "#lib/workspace.svelte.ts";
 </script>
 
-<div class="mx-auto flex max-w-2xl flex-col gap-3 p-6">
+<!-- Centered in the step's area, and scrolls from the top if it outgrows it -->
+<div class="mx-auto flex min-h-full max-w-2xl flex-col justify-center gap-3 p-6">
   <div>
     <h1 class="text-lg font-semibold">Transcribe the song</h1>
     <p class="mt-1 text-dim">Whisper listens to the vocals and writes down each word with when it's sung. Everything stays on this computer.</p>

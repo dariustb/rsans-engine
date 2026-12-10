@@ -13,7 +13,8 @@
   });
 </script>
 
-<div class="mx-auto flex max-w-2xl flex-col gap-3 p-6">
+<!-- Centered in the step's area, and scrolls from the top if it outgrows it -->
+<div class="mx-auto flex min-h-full max-w-2xl flex-col justify-center gap-3 p-6">
   <div>
     <h1 class="text-lg font-semibold">Export the video</h1>
     <p class="mt-1 text-dim">Renders an MP4 with the song, the cover and the lyrics burned in.</p>

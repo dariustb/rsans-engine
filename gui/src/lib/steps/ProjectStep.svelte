@@ -38,6 +38,15 @@
         <input {id} class="input" placeholder={sample.header.artist} bind:value={project.header.artist} aria-invalid={invalid} aria-describedby={describedBy} />
       {/snippet}
     </Field>
+    <Field
+      label="Audio file"
+      field="audio.path"
+      hint={project.audio.length ? `${project.audio.length.toFixed(1)} seconds` : "WAV, FLAC, OGG, Opus, MP3 or AIFF"}
+    >
+      {#snippet children({ id, invalid, describedBy })}
+        <PathInput {id} {invalid} {describedBy} placeholder={sample.audio.path} title="Choose the audio file" filter={AUDIO} bind:value={project.audio.path} />
+      {/snippet}
+    </Field>
     <Field label="Cover image" field="header.media" hint="PNG, JPEG, BMP, GIF or TGA">
       {#snippet children({ id, invalid, describedBy })}
         <PathInput {id} {invalid} {describedBy} placeholder={sample.header.media} title="Choose a cover image" filter={IMAGE} bind:value={project.header.media} />
@@ -59,19 +68,6 @@
   </section>
 
   <div class="grid content-start gap-3">
-    <section class={SECTION}>
-      <h2 class={HEADING}>Audio</h2>
-      <Field
-        label="Audio file"
-        field="audio.path"
-        hint={project.audio.length ? `${project.audio.length.toFixed(1)} seconds` : "WAV, FLAC, OGG, Opus, MP3 or AIFF"}
-      >
-        {#snippet children({ id, invalid, describedBy })}
-          <PathInput {id} {invalid} {describedBy} placeholder={sample.audio.path} title="Choose the audio file" filter={AUDIO} bind:value={project.audio.path} />
-        {/snippet}
-      </Field>
-    </section>
-
     <section class={SECTION}>
       <h2 class={HEADING}>Transcription</h2>
       <Field label="Whisper model" field="model.path" hint="Bigger models are more accurate but slower. ✓ marks the ones installed.">
