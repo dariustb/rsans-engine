@@ -146,6 +146,9 @@ rsans full -i project.rsans -o out.mp4
 
 # Use a specific ffmpeg binary (works with any subcommand)
 rsans --ffmpeg /opt/ffmpeg/bin/ffmpeg full -i project.rsans -o out.mp4
+
+# List what each step still needs, without running anything
+rsans validate -i project.rsans
 ```
 
 Running `rsans` with no subcommand prints the help when used in a script or pipe, instead of opening the interactive UI.
@@ -157,8 +160,50 @@ Error: Project is not ready to run:
   cmudict: is required
 ```
 
+`rsans validate` exits with 0 if the project could be read, even if steps aren't ready, and 1 if it couldn't.
+
+#### Stopping a step
+`SIGTERM`, `SIGINT` (Ctrl+C) or `SIGHUP` stops a step cleanly: ffmpeg is stopped, temporary files, partial videos and their subtitles are deleted, no output project is written, and `rsans` exits with code 130. A second signal ends it at once, for when it can't respond: a Whisper model can't be interrupted while loading, so the first signal takes effect once it has loaded. `SIGKILL` skips the cleanup.
+
+The steps have no pause of their own, but `SIGSTOP` and `SIGCONT` pause and resume one. Send them to the whole process group, since ffmpeg shares it and `rsans` won't pass them on. A paused process acts on `SIGTERM` only after `SIGCONT`.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Finished |
+| 1 | Failed, or the help was printed |
+| 130 | Stopped by a signal, or because whatever was reading `--json` output went away |
+
+#### Machine-readable output
+`--json` (before the subcommand) reports on stdout for other programs to follow, one JSON object per line, flushed straight away. While a command runs, nothing else is written to stdout or stderr. It's for tools like the desktop app.
+```sh
+rsans --json analyze -i project.rsans -o out.rsans
+```
+```json
+{"event":"stage","stage":"transcribing","step":"analyze"}
+{"event":"progress","fraction":0.14,"step":"analyze"}
+{"event":"done","output":"out.rsans","step":"analyze"}
+```
+
+| `event` | Other fields | Meaning |
+|---|---|---|
+| `stage` | `step`, `stage` | A part of a step is starting |
+| `progress` | `step`, `fraction` | How far through, from 0.0 to 1.0. Can repeat a value |
+| `log` | `step`, `level`, `message` | A line from Whisper (`info`, `warn`, `error`) or ffmpeg (`info`) |
+| `done` | `step`, `output` (if it wrote a file) | A step finished |
+| `error` | `message`, `errors` | The command failed. `errors` lists `{field, message}` for each setting that stopped a step, and is empty for other failures |
+| `cancelled` | | The step was stopped (see above) |
+| `validation` | `steps` | From `validate`: for each of `analyze`, `rhyme`, `export` and `full`, `ready` and `errors` |
+
+| `step` | Its stages, in order | Progress reported during |
+|---|---|---|
+| `analyze` | `converting-audio` (only if the audio needs it), `loading-model`, `transcribing` | `transcribing`: once per roughly 30 seconds of audio, so a short song may jump from 0 to 1 |
+| `rhyme` | `detecting-rhymes` | At the end only |
+| `export` | `building-subtitles`, `rendering` | `rendering`: every half second or so |
+
+`full` reports the steps in turn. Progress restarts from 0 for each.
+
 ## Project File
-A project is a `.rsans` file containing JSON. The interactive UI saves projects with this extension; the command line reads and writes any file name (older `.json` projects work everywhere). A minimal one, before `analyze` has been run:
+A project is a `.rsans` file containing JSON. The interactive UI saves projects with this extension; the command line reads and writes any file name (older `.json` projects work everywhere). Every field shown below is required except `cmudict`, though a required path can be an empty string until a step needs it. A missing field or a wrong type stops the project being read, with an error saying where (`Invalid project file: (/header) key 'title' not found`). Fields RSANS doesn't know about are ignored, and aren't kept when it writes a project. A minimal one, before `analyze` has been run:
 ```json
 {
     "header": {
@@ -193,7 +238,7 @@ A project is a `.rsans` file containing JSON. The interactive UI saves projects 
 | `model.path` | Whisper model, required by `analyze` |
 | `cmudict` | Pronouncing dictionary, required by `rhyme` |
 | `colorSwatch` | `#RRGGBB` colors for rhyme groups; at least one is needed once there are rhymes |
-| `tokens` | The timed words. Filled in by `analyze`, rhyme groups added by `rhyme` |
+| `tokens` | The timed words. Filled in by `analyze`, rhyme groups added by `rhyme`, which replaces any groups they had |
 
 What each step needs:
 - **analyze:** `audio.path`, `model.path`

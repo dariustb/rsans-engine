@@ -196,7 +196,11 @@ int runProcess(const std::vector<std::string>& args,
     }
 
     const int exitCode = waitForExit(pid);
-    if (cancelling) {
+    // A failure after cancel was requested counts as cancelled, even if the
+    // process ended before we told it to: a signal to the whole process group
+    // reaches it too, and it can exit before the loop above notices the request
+    const bool failedAfterCancel = exitCode != 0 && cancel != nullptr && cancel->isRequested();
+    if (cancelling || failedAfterCancel) {
         throw CancelledError("Cancelled");
     }
     return exitCode;

@@ -180,3 +180,23 @@ TEST(ProcessTest, RunProcessStopsChildProcessesGivenOwnProcessGroupAndCancel) {
     // Then: the whole group was stopped, not just the shell
     EXPECT_LT(std::chrono::steady_clock::now() - start, std::chrono::seconds(5));
 }
+
+TEST(ProcessTest, RunProcessReportsCancelledGivenProcessFailedBeforeCancelWasNoticed) {
+    // Given: a last line with no newline only arrives once the process has
+    // closed its output, so cancel is requested too late to tell it to stop,
+    // as when a signal to the whole process group reaches it first
+    CancelFlag cancel;
+    const ProcessOutputHandler onLine = [&](const std::string&) { cancel.request(); };
+
+    // When / Then: its failure is put down to the cancel
+    EXPECT_THROW(runProcess({"sh", "-c", "printf going; exit 3"}, onLine, &cancel), CancelledError);
+}
+
+TEST(ProcessTest, RunProcessReturnsExitCodeGivenProcessSucceededBeforeCancelWasNoticed) {
+    // Given
+    CancelFlag cancel;
+    const ProcessOutputHandler onLine = [&](const std::string&) { cancel.request(); };
+
+    // When / Then: it finished its work, so there's nothing to report as cancelled
+    EXPECT_EQ(runProcess({"sh", "-c", "printf going"}, onLine, &cancel), 0);
+}

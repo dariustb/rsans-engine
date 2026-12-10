@@ -1307,3 +1307,99 @@ TEST(ProjectDataTest, ToJsonSavesInvalidUtf8AsReplacementCharacter) {
     EXPECT_NE(json.find("\xEF\xBF\xBD"), std::string::npos) << json;
     EXPECT_NO_THROW(ProjectData{json});
 }
+
+namespace {
+
+// A complete project file, as nlohmann JSON text with the given line removed
+std::string projectJsonWithout(const std::string& removedLine) {
+    std::string text = R"({
+        "header": {
+            "fontName": "F", "fontPath": "f.ttf",
+            "title": "T", "titleSize": 1,
+            "artist": "A", "artistSize": 1,
+            "media": "m.png"
+        },
+        "audio": {
+            "path": "a.wav",
+            "length": 1.0
+        },
+        "video": { "width": 2, "height": 2, "background": "white" },
+        "layout": { "fontName": "F", "fontPath": "f.ttf", "fontSize": 1, "lineHeight": 1 },
+        "model": { "path": "m.bin" },
+        "cmudict": "d.dict",
+        "tokens": [],
+        "colorSwatch": []
+    })";
+    const std::size_t at = text.find(removedLine);
+    if (at != std::string::npos) {
+        text.erase(at, removedLine.size());
+    }
+    return text;
+}
+
+std::string parseError(const std::string& text) {
+    try {
+        const ProjectData project(text);
+    } catch (const std::runtime_error& error) {
+        return error.what();
+    }
+    return "";
+}
+
+} // namespace
+
+TEST(ProjectFileTest, ParsesGivenEveryField) {
+    EXPECT_EQ(parseError(projectJsonWithout("")), "");
+}
+
+TEST(ProjectFileTest, CmudictIsOptional) {
+    EXPECT_EQ(parseError(projectJsonWithout(R"("cmudict": "d.dict",)")), "");
+}
+
+TEST(ProjectFileTest, NamesTheFieldGivenMissingField) {
+    EXPECT_EQ(parseError(projectJsonWithout(R"("title": "T", )")),
+              "Invalid project file: (/header) key 'title' not found");
+    EXPECT_EQ(parseError(projectJsonWithout(R"("tokens": [],)")),
+              "Invalid project file: key 'tokens' not found");
+}
+
+TEST(ProjectFileTest, NamesTheFieldGivenWrongType) {
+    std::string text = projectJsonWithout("");
+    const std::string size = R"("titleSize": 1)";
+    text.replace(text.find(size), size.size(), R"("titleSize": "1")");
+
+    EXPECT_EQ(parseError(text),
+              "Invalid project file: (/header/titleSize) type must be number, but is string");
+}
+
+TEST(ProjectFileTest, NamesTheFieldGivenMissingTokenField) {
+    std::string text = projectJsonWithout("");
+    const std::string tokens = R"("tokens": [])";
+    text.replace(text.find(tokens), tokens.size(),
+                 R"("tokens": [{"id": 0, "text": "a", "startMs": 0, "endMs": 1, "lineIndex": 0}])");
+
+    EXPECT_EQ(parseError(text), "Invalid project file: (/tokens/0) key 'rhymeIndex' not found");
+}
+
+TEST(ProjectFileTest, ReportsSyntaxErrorGivenInvalidJson) {
+    EXPECT_EQ(parseError("{not json").rfind("Invalid project file: parse error", 0), 0);
+}
+
+TEST(ProjectFileTest, LeavesBadColorForValidationGivenColorTooShortToParse) {
+    // Given
+    std::string text = projectJsonWithout("");
+    const std::string colors = R"("colorSwatch": [])";
+    text.replace(text.find(colors), colors.size(), R"("colorSwatch": ["red"])");
+
+    // When
+    const ProjectData project(text);
+
+    // Then: it reaches validation, which can say which color is wrong
+    EXPECT_EQ(project.colorSwatch.at(0).hex(), "red");
+    EXPECT_EQ(project.colorSwatch.at(0).ass(), "");
+    bool reported = false;
+    for (const ValidationError& error : project.validateForFull()) {
+        reported = reported || error.field == "colorSwatch[0]";
+    }
+    EXPECT_TRUE(reported);
+}

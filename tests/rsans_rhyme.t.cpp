@@ -712,3 +712,39 @@ TEST(DetectRhymesTest, DetectRhymesPreservesNonTokenFieldsGivenProject) {
     result.tokens = input.tokens;
     EXPECT_EQ(result.toJson(), input.toJson());
 }
+
+TEST(DetectRhymesTest, DetectRhymesClearsGroupOfWordThatNoLongerRhymes) {
+    // Given: a group left over from an earlier run or set by hand
+    TempDictFile dictFile("cat K AE1 T\nhat HH AE1 T\norange AO1 R AH0 N JH\n");
+    const std::vector<Token> tokens = {
+        {0, "cat", 0, 500, 0, std::nullopt},
+        {1, "hat", 500, 1000, 0, std::nullopt},
+        {2, "orange", 1000, 1500, 0, 0}
+    };
+    const ProjectData input(createTestProjectJson(tokens, dictFile.path()));
+
+    // When
+    const ProjectData result = detectRhymes(input);
+
+    // Then: the old group can't be confused with the new one, which is also 0
+    EXPECT_TRUE(result.tokens[0].rhymeIndex.has_value());
+    EXPECT_TRUE(result.tokens[1].rhymeIndex.has_value());
+    EXPECT_FALSE(result.tokens[2].rhymeIndex.has_value());
+}
+
+TEST(DetectRhymesTest, DetectRhymesClearsGroupsGivenTooFewKnownWordsToCompare) {
+    // Given: only one word is in the dictionary, so nothing can be grouped
+    TempDictFile dictFile("cat K AE1 T\n");
+    const std::vector<Token> tokens = {
+        {0, "cat", 0, 500, 0, 3},
+        {1, "zzzz", 500, 1000, 0, 3}
+    };
+    const ProjectData input(createTestProjectJson(tokens, dictFile.path()));
+
+    // When
+    const ProjectData result = detectRhymes(input);
+
+    // Then
+    EXPECT_FALSE(result.tokens[0].rhymeIndex.has_value());
+    EXPECT_FALSE(result.tokens[1].rhymeIndex.has_value());
+}

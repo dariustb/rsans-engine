@@ -4,10 +4,15 @@
 #include <atomic>
 #include <functional>
 #include <stdexcept>
+#include <string>
 
 // Receives how far a long-running step has got, from 0.0 to 1.0. Called on
 // the thread running the step.
 using ProgressHandler = std::function<void(double fraction)>;
+
+// Receives the name of the part of a step that's starting, e.g. "transcribing".
+// Called on the thread running the step.
+using StageHandler = std::function<void(const std::string& stage)>;
 
 // Lets one thread ask a step running on another thread to stop. The step
 // checks it regularly and throws CancelledError once it has stopped.

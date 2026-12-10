@@ -104,6 +104,19 @@ TEST_F(ExportTest, ExportVideoReportsIncreasingProgressEndingAtOne) {
     EXPECT_TRUE(std::filesystem::exists(subtitlePathFor(output)));
 }
 
+TEST_F(ExportTest, ExportVideoReportsStagesInOrder) {
+    // Given
+    project.audio.length = 1.0;
+    std::vector<std::string> stages;
+    const StageHandler onStage = [&](const std::string& stage) { stages.push_back(stage); };
+
+    // When
+    exportVideo(project, output, "ffmpeg", {}, {}, nullptr, onStage);
+
+    // Then
+    EXPECT_EQ(stages, (std::vector<std::string>{"building-subtitles", "rendering"}));
+}
+
 TEST_F(ExportTest, ExportVideoKeepsProgressLinesOutOfLogGivenOutputHandler) {
     // Given: a short render is enough here (the video stops at audio.length)
     project.audio.length = 5.0;

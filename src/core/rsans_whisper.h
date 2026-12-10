@@ -24,11 +24,14 @@ using WhisperLogHandler = std::function<void(WhisperLogLevel level, const std::s
 // - onProgress: fraction transcribed so far, from 0.0 to 1.0
 // - cancel: if requested, transcription stops and CancelledError is thrown.
 //   Loading the model cannot be interrupted; cancellation takes effect after.
+// - onStage: "converting-audio" (only if the audio needs it), "loading-model",
+//   then "transcribing". onProgress only reports during transcribing.
 ProjectData tokenizeAudio(const ProjectData& project,
                           const std::string& ffmpegPath,
                           const WhisperLogHandler& onLog = {},
                           const ProgressHandler& onProgress = {},
-                          const CancelFlag* cancel = nullptr);
+                          const CancelFlag* cancel = nullptr,
+                          const StageHandler& onStage = {});
 
 // True if the file is a WAV that Whisper can read as-is: 16 kHz, mono or stereo
 bool isWhisperReadyAudio(const std::string& audioPath);
@@ -49,7 +52,8 @@ std::vector<Token> extractTokensFromAudio(
     const std::string& modelPath,
     const WhisperLogHandler& onLog = {},
     const ProgressHandler& onProgress = {},
-    const CancelFlag* cancel = nullptr
+    const CancelFlag* cancel = nullptr,
+    const StageHandler& onStage = {}
 );
 
 // One piece of Whisper's output. Whisper's tokens are pieces of words, not

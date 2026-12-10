@@ -84,6 +84,10 @@ struct ProjectData {
     std::vector<Color> colorSwatch;
 
     ProjectData() = default;  // Blank project: not valid until mandatory values are filled in.
+    // Parses a project file. Every field is required except cmudict. Throws
+    // std::runtime_error naming the problem and where it is if the text isn't
+    // JSON, a field is missing, or a field is the wrong type. Values that are
+    // only unusable (a missing file, a bad color) are left for validate().
     ProjectData(const std::string& jsonContent);
 
     // Copyable and movable; every member copies or moves on its own

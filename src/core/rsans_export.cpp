@@ -216,9 +216,13 @@ int exportVideo(const ProjectData& data,
                 const std::string& ffmpegPath,
                 const FfmpegOutputHandler& onOutput,
                 const ProgressHandler& onProgress,
-                const CancelFlag* cancel) {
+                const CancelFlag* cancel,
+                const StageHandler& onStage) {
     throwIfCancelled(cancel, "Export cancelled");
 
+    if (onStage) {
+        onStage("building-subtitles");
+    }
     const Ass assSubtitles(data);
     const std::string assPath = subtitlePathFor(outputVideoPath);
 
@@ -227,6 +231,9 @@ int exportVideo(const ProjectData& data,
     try {
         // Copied now, for this render only, and deleted when it ends
         const StagedFonts fonts({data.header.fontPath, data.layout.fontPath});
+        if (onStage) {
+            onStage("rendering");
+        }
         return executeFfmpegBuild(data, outputVideoPath, ffmpegPath, assPath, fonts.dir(),
                                   onOutput, onProgress, cancel);
     } catch (const CancelledError&) {

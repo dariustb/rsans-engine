@@ -259,7 +259,8 @@ ProjectData tokenizeAudio(const ProjectData& project,
                           const std::string& ffmpegPath,
                           const WhisperLogHandler& onLog,
                           const ProgressHandler& onProgress,
-                          const CancelFlag* cancel) {
+                          const CancelFlag* cancel,
+                          const StageHandler& onStage) {
     throwIfCancelled(cancel, "Transcription cancelled");
 
     ProjectData result = project;
@@ -268,6 +269,9 @@ ProjectData tokenizeAudio(const ProjectData& project,
     std::string whisperAudioPath = project.audio.path;
     TempWavFile convertedAudio;
     if (!isWhisperReadyAudio(project.audio.path)) {
+        if (onStage) {
+            onStage("converting-audio");
+        }
         convertAudioForWhisper(project.audio.path, convertedAudio.path(), ffmpegPath, cancel);
         whisperAudioPath = convertedAudio.path();
     }
@@ -277,7 +281,8 @@ ProjectData tokenizeAudio(const ProjectData& project,
         project.model.base,
         onLog,
         onProgress,
-        cancel
+        cancel,
+        onStage
     );
     return result;
 }
@@ -287,7 +292,8 @@ std::vector<Token> extractTokensFromAudio(
     const std::string& modelPath,
     const WhisperLogHandler& onLog,
     const ProgressHandler& onProgress,
-    const CancelFlag* cancel
+    const CancelFlag* cancel,
+    const StageHandler& onStage
 ) {
     std::vector<Token> tokens;
     constexpr const char* cancelledMessage = "Transcription cancelled";
@@ -301,6 +307,10 @@ std::vector<Token> extractTokensFromAudio(
     WhisperLogCapture logCapture(onLog);
 
     throwIfCancelled(cancel, cancelledMessage);
+
+    if (onStage) {
+        onStage("loading-model");
+    }
 
     whisper_context_params cparams = whisper_context_default_params();
     cparams.use_gpu = false;
@@ -332,6 +342,10 @@ std::vector<Token> extractTokensFromAudio(
     if (cancel != nullptr && cancel->isRequested()) {
         whisper_free(ctx);
         throw CancelledError(cancelledMessage);
+    }
+
+    if (onStage) {
+        onStage("transcribing");
     }
 
     if (whisper_full(ctx, wparams, audioData.data(), audioData.size()) != 0) {

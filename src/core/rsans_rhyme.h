@@ -32,7 +32,8 @@ class RhymeGrouper {
 
 class ProjectData;
 
-// Groups rhyming tokens using the project's CMUdict file. Throws
+// Groups rhyming tokens using the project's CMUdict file, replacing any groups
+// the tokens already had. Throws
 // std::runtime_error if the dictionary cannot be loaded (see CMUDict).
 ProjectData detectRhymes(const ProjectData& project);
 

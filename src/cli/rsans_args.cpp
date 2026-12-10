@@ -26,6 +26,7 @@ Args parseArgs(int argc, char** argv, bool interactiveTerminal) {
 
     CLI::Option* ffmpegOption = app.add_option("--ffmpeg", opts.ffmpegPath, "Path to ffmpeg binary")
        ->capture_default_str();
+    app.add_flag("--json", opts.json, "Report progress and results on stdout, one machine-readable event per line");
 
     // analyze
     CLI::App* analyze = app.add_subcommand("analyze", "Transcribe the audio into timed words, saved in the project");
@@ -47,6 +48,10 @@ Args parseArgs(int argc, char** argv, bool interactiveTerminal) {
     full->add_option("-i,--input", opts.full.input, "Project file to read (.rsans)")->required();
     full->add_option("-o,--out", opts.full.output, "Video to write, e.g. song.mp4 (subtitles go beside it as .ass)")->required();
 
+    // validate
+    CLI::App* validate = app.add_subcommand("validate", "Check the project and list what each step still needs");
+    validate->add_option("-i,--input", opts.validate.input, "Project file to read (.rsans)")->required();
+
     try {
         app.parse(argc, argv);
     } catch (const CLI::ParseError& e){
@@ -62,6 +67,8 @@ Args parseArgs(int argc, char** argv, bool interactiveTerminal) {
         opts.command = CommandType::Export;
     } else if (full->parsed()) {
         opts.command = CommandType::Full;
+    } else if (validate->parsed()) {
+        opts.command = CommandType::Validate;
     } else if (interactiveTerminal) {
         opts.command = CommandType::Tui;
     } else {

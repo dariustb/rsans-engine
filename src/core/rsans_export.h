@@ -49,12 +49,15 @@ class StagedFonts {
 // - onProgress: fraction of the video rendered so far, from 0.0 to 1.0
 // - cancel: if requested, ffmpeg is stopped, the partial video and subtitle
 //   file are deleted, and CancelledError is thrown
+// - onStage: "building-subtitles", then "rendering". onProgress only reports
+//   during rendering.
 // Throws std::runtime_error if ffmpeg cannot be started or fails.
 int exportVideo(const ProjectData& data,
                 const std::string& outputVideoPath,
                 const std::string& ffmpegPath,
                 const FfmpegOutputHandler& onOutput = {},
                 const ProgressHandler& onProgress = {},
-                const CancelFlag* cancel = nullptr);
+                const CancelFlag* cancel = nullptr,
+                const StageHandler& onStage = {});
 
 #endif

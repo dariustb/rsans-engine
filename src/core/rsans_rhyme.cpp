@@ -206,6 +206,12 @@ ProjectData detectRhymes(const ProjectData& project) {
     // Copy the project to modify tokens
     ProjectData result = project;
 
+    // Groups are worked out afresh, so none carry over from an earlier run or
+    // from being set by hand. A word that doesn't rhyme now ends up in no group.
+    for (Token& token : result.tokens) {
+        token.rhymeIndex.reset();
+    }
+
     if (result.tokens.empty()) {
         return result;
     }

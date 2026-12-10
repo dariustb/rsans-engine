@@ -112,3 +112,20 @@ TEST(ArgsTest, HelpTextDescribesStepsInPlainWords) {
     EXPECT_EQ(help.find("JSON"), std::string::npos) << help;
     EXPECT_EQ(help.find("tokens"), std::string::npos) << help;
 }
+
+TEST(ArgsTest, ParseArgsRecordsJsonFlag) {
+    Argv given({"--json", "rhyme", "-i", "in.rsans", "-o", "out.rsans"});
+    EXPECT_TRUE(parseArgs(given.argc(), given.argv(), false).json);
+
+    Argv none({"rhyme", "-i", "in.rsans", "-o", "out.rsans"});
+    EXPECT_FALSE(parseArgs(none.argc(), none.argv(), false).json);
+}
+
+TEST(ArgsTest, ParseArgsRunsValidateGivenSubcommand) {
+    Argv args({"validate", "-i", "in.rsans"});
+
+    const Args result = parseArgs(args.argc(), args.argv(), false);
+
+    EXPECT_EQ(result.command, CommandType::Validate);
+    EXPECT_EQ(result.validate.input, "in.rsans");
+}

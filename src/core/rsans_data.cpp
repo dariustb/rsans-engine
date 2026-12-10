@@ -7,7 +7,9 @@
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
+#include <cstddef>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -89,6 +91,11 @@ std::string Color::ass() const {
 }
 
 std::string Color::toAss(const std::string& hexValue) {
+    // Validation reports a bad color, naming its field; a color can't be drawn
+    // until it has passed, so this only needs to not fail
+    if (!isHexColor(hexValue)) {
+        return "";
+    }
     const std::string hex = hexValue.substr(1);
     const std::string r = hex.substr(0, 2);
     const std::string g = hex.substr(2, 2);
@@ -96,57 +103,78 @@ std::string Color::toAss(const std::string& hexValue) {
     return "&H00" + b + g + r;
 }
 
+namespace {
+
+// The message of a JSON library error, without the library's own prefix: e.g.
+// "[json.exception.out_of_range.403] (/header) key 'title' not found"
+std::string projectFileError(const json::exception& error) {
+    const std::string message = error.what();
+    const std::size_t prefixEnd = message.find("] ");
+    const std::string reason = prefixEnd == std::string::npos ? message : message.substr(prefixEnd + 2);
+    return "Invalid project file: " + reason;
+}
+
+}
+
 ProjectData::ProjectData(const std::string& jsonContent) {
-    const json j = json::parse(jsonContent);
+    try {
+        const json j = json::parse(jsonContent);
 
-    header.fontName = j["header"]["fontName"].get<std::string>();
-    header.fontPath = j["header"]["fontPath"].get<std::string>();
-    header.title = j["header"]["title"].get<std::string>();
-    header.titleSize = j["header"]["titleSize"].get<int>();
-    header.artist = j["header"]["artist"].get<std::string>();
-    header.artistSize = j["header"]["artistSize"].get<int>();
-    header.media = j["header"]["media"].get<std::string>();
+        const json& headerJson = j.at("header");
+        header.fontName = headerJson.at("fontName").get<std::string>();
+        header.fontPath = headerJson.at("fontPath").get<std::string>();
+        header.title = headerJson.at("title").get<std::string>();
+        header.titleSize = headerJson.at("titleSize").get<int>();
+        header.artist = headerJson.at("artist").get<std::string>();
+        header.artistSize = headerJson.at("artistSize").get<int>();
+        header.media = headerJson.at("media").get<std::string>();
 
-    audio.path = j["audio"]["path"].get<std::string>();
-    audio.length = j["audio"]["length"].is_null()
-        ? getAudioDuration(audio.path)
-        : j["audio"]["length"].get<double>();
+        const json& audioJson = j.at("audio");
+        audio.path = audioJson.at("path").get<std::string>();
+        audio.length = audioJson.at("length").is_null()
+            ? getAudioDuration(audio.path)
+            : audioJson.at("length").get<double>();
 
-    video.width = j["video"]["width"].get<int>();
-    video.height = j["video"]["height"].get<int>();
-    video.background = j["video"]["background"].get<std::string>();
+        const json& videoJson = j.at("video");
+        video.width = videoJson.at("width").get<int>();
+        video.height = videoJson.at("height").get<int>();
+        video.background = videoJson.at("background").get<std::string>();
 
-    layout.fontName = j["layout"]["fontName"].get<std::string>();
-    layout.fontPath = j["layout"]["fontPath"].get<std::string>();
-    layout.fontSize = j["layout"]["fontSize"].get<int>();
-    layout.lineHeight = j["layout"]["lineHeight"].get<int>();
-    
-    model.base = j["model"]["path"];
+        const json& layoutJson = j.at("layout");
+        layout.fontName = layoutJson.at("fontName").get<std::string>();
+        layout.fontPath = layoutJson.at("fontPath").get<std::string>();
+        layout.fontSize = layoutJson.at("fontSize").get<int>();
+        layout.lineHeight = layoutJson.at("lineHeight").get<int>();
 
-    if (j.contains("cmudict") && !j["cmudict"].is_null()) {
-        cmudict = j["cmudict"].get<std::string>();
-    }
+        model.base = j.at("model").at("path").get<std::string>();
 
-    for (const auto& tokenJson : j["tokens"]) {    
-        const std::optional<int> tokenRhymeIndex = tokenJson["rhymeIndex"].is_null()
-            ? std::optional<int>{}
-            : tokenJson["rhymeIndex"].get<int>();
+        if (j.contains("cmudict") && !j.at("cmudict").is_null()) {
+            cmudict = j.at("cmudict").get<std::string>();
+        }
 
-        const Token token(
-            tokenJson["id"].get<int>(),
-            tokenJson["text"].get<std::string>(),
-            tokenJson["startMs"].get<int>(),
-            tokenJson["endMs"].get<int>(),
-            tokenJson["lineIndex"].get<int>(),
-            tokenRhymeIndex
-        );
+        for (const auto& tokenJson : j.at("tokens")) {
+            const json& rhymeJson = tokenJson.at("rhymeIndex");
+            const std::optional<int> tokenRhymeIndex = rhymeJson.is_null()
+                ? std::optional<int>{}
+                : rhymeJson.get<int>();
 
-        tokens.push_back(token);
-    }
+            const Token token(
+                tokenJson.at("id").get<int>(),
+                tokenJson.at("text").get<std::string>(),
+                tokenJson.at("startMs").get<int>(),
+                tokenJson.at("endMs").get<int>(),
+                tokenJson.at("lineIndex").get<int>(),
+                tokenRhymeIndex
+            );
 
-    for (const std::string& colorHex : j["colorSwatch"]) {
-        const Color color(colorHex);
-        colorSwatch.push_back(color);
+            tokens.push_back(token);
+        }
+
+        for (const auto& colorJson : j.at("colorSwatch")) {
+            colorSwatch.emplace_back(colorJson.get<std::string>());
+        }
+    } catch (const json::exception& error) {
+        throw std::runtime_error(projectFileError(error));
     }
 }
 

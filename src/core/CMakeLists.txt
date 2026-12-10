@@ -36,6 +36,8 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(dr_wav)
 
 # Fetch nlohmann's json (https://github.com/nlohmann/json)
+# Diagnostics: its errors name where in the file they are, e.g. "(/header)"
+set(JSON_Diagnostics ON CACHE BOOL "" FORCE)
 FetchContent_Declare(
     nlohmann_json
     URL https://github.com/nlohmann/json/archive/refs/tags/v3.12.0.zip
