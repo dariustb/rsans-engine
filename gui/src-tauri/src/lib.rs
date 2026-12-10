@@ -5,9 +5,11 @@ mod project;
 mod settings;
 
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use tauri::ipc::Response;
-use tauri::{Manager, RunEvent};
+use tauri::window::Color;
+use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 
 /// Where the engine's build puts the pronouncing dictionary, from the repository root.
 const CMUDICT: &str = "data/cmudict.dict";
@@ -108,19 +110,79 @@ fn read_audio(path: String) -> Result<Response, String> {
     std::fs::read(&path).map(Response::new).map_err(|error| error.to_string())
 }
 
+/// The splash window stays up at least this long, so a quick start doesn't
+/// flash it on and off.
+const SPLASH_MIN: Duration = Duration::from_millis(600);
+
+/// Longest the app stays hidden behind the splash if the frontend never says
+/// it's ready (an error while starting, say): better shown than stuck.
+const SPLASH_MAX: Duration = Duration::from_secs(15);
+
+/// When the app started, for the splash's shortest showing.
+struct Started(Instant);
+
+/// The window shown while the app starts (static/splash.html), made here rather
+/// than in tauri.conf.json so it can be told the app's version.
+fn open_splash(app: &tauri::App) -> tauri::Result<()> {
+    let version = serde_json::to_string(&app.package_info().version.to_string())?;
+    WebviewWindowBuilder::new(app, "splash", WebviewUrl::App("splash.html".into()))
+        .title("RSANS")
+        .inner_size(440.0, 260.0)
+        .resizable(false)
+        .maximizable(false)
+        .decorations(false)
+        .center()
+        .skip_taskbar(true)
+        // The app's background (src/app.css), so the webview's white never shows
+        .background_color(Color(0x14, 0x15, 0x18, 0xff))
+        .initialization_script(format!("window.__RSANS_VERSION__ = {version};"))
+        .build()?;
+    Ok(())
+}
+
+/// Shows the main window and closes the splash. Safe to call more than once.
+fn reveal(app: &AppHandle) {
+    if let Some(main) = app.get_webview_window("main")
+        && !main.is_visible().unwrap_or(false)
+    {
+        let _ = main.show();
+        let _ = main.set_focus();
+    }
+    if let Some(splash) = app.get_webview_window("splash") {
+        let _ = splash.close();
+    }
+}
+
+/// The frontend has drawn the app with everything it needs to start.
+#[tauri::command(async)]
+fn app_ready(app: AppHandle, started: tauri::State<'_, Started>) {
+    if let Some(remaining) = SPLASH_MIN.checked_sub(started.0.elapsed()) {
+        std::thread::sleep(remaining);
+    }
+    reveal(&app);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(engine::Runs::default())
         .manage(models::Downloads::default())
-        .setup(|_| {
+        .manage(Started(Instant::now()))
+        .setup(|app| {
+            open_splash(app)?;
             // Reading every font takes a moment, so it's ready before it's needed
             std::thread::spawn(fonts::library);
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(SPLASH_MAX);
+                let _ = handle.clone().run_on_main_thread(move || reveal(&handle));
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             app_version,
+            app_ready,
             default_cmudict,
             list_fonts,
             standard_font,

@@ -16,12 +16,13 @@
   import ProjectStep from "#lib/steps/ProjectStep.svelte";
   import RhymesStep from "#lib/steps/RhymesStep.svelte";
   import TranscribeStep from "#lib/steps/TranscribeStep.svelte";
+  import { revealWhenReady } from "#lib/startup.ts";
   import { STEPS, ws } from "#lib/workspace.svelte.ts";
 
   onMount(() => {
-    fonts.load().catch((error) => ws.notify(`Couldn't list the installed fonts: ${error}`));
+    const fontsListed = fonts.load().catch((error) => ws.notify(`Couldn't list the installed fonts: ${error}`));
     void ws.watchWindowClose();
-    void ws.loadSettings();
+    void revealWhenReady([fontsListed, ws.loadSettings()]);
   });
 
   let wordInput = $state<HTMLInputElement>();
