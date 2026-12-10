@@ -73,7 +73,7 @@ pub struct Runs(Mutex<HashMap<String, Run>>);
 
 /// The engine beside this app's executable, where Tauri puts sidecars both in
 /// development and in an installed app.
-fn engine_path() -> Result<PathBuf, String> {
+pub fn engine_path() -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|error| error.to_string())?;
     let folder = exe.parent().ok_or("The app's folder can't be found")?;
     Ok(folder.join(ENGINE))

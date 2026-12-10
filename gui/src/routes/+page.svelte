@@ -20,6 +20,7 @@
 
   onMount(() => {
     fonts.load().catch((error) => ws.notify(`Couldn't list the installed fonts: ${error}`));
+    void ws.watchWindowClose();
   });
 
   let wordInput = $state<HTMLInputElement>();
@@ -51,7 +52,7 @@
       const actions: Record<string, () => void> = {
         n: () => ws.newProject(),
         o: () => ws.openProject(),
-        s: () => ws.save(),
+        s: () => void (event.shiftKey ? ws.saveAs() : ws.save()),
         q: () => ws.quit(),
       };
       if (actions[key]) {
@@ -117,10 +118,13 @@
 {/if}
 
 {#if ws.confirm}
-  <Dialog title={ws.confirm.title} onclose={() => (ws.confirm = null)}>
+  <Dialog title={ws.confirm.title} onclose={() => ws.cancelConfirm()}>
     <p>{ws.confirm.body}</p>
     {#snippet actions()}
-      <button class="btn" onclick={() => (ws.confirm = null)}>Cancel</button>
+      {#if ws.confirm?.alternative}
+        <button class="btn mr-auto" onclick={() => ws.chooseAlternative()}>{ws.confirm.alternative.label}</button>
+      {/if}
+      <button class="btn" onclick={() => ws.cancelConfirm()}>Cancel</button>
       <button class="btn btn-primary" onclick={() => ws.acceptConfirm()}>{ws.confirm?.confirmLabel}</button>
     {/snippet}
   </Dialog>

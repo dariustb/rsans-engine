@@ -71,13 +71,52 @@ export interface ConfirmRequest {
   body: string;
   confirmLabel: string;
   action: () => void;
+  // A second choice besides confirming and cancelling, e.g. "Don't save"
+  alternative?: { label: string; action: () => void };
+  cancel?: () => void;
+}
+
+// --- Project files, named as the terminal UI names them
+
+const PROJECT_EXTENSION = ".rsans";
+
+// The path with the project extension: ".json" is replaced, and any other
+// extension is kept with ".rsans" added ("my.song" -> "my.song.rsans")
+export function withProjectExtension(path: string): string {
+  if (path.endsWith(PROJECT_EXTENSION)) {
+    return path;
+  }
+  return path.endsWith(".json") ? path.slice(0, -".json".length) + PROJECT_EXTENSION : path + PROJECT_EXTENSION;
+}
+
+// A file name from free text: "My Song!" -> "my-song" ("" if nothing's left)
+export function fileNameFrom(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function baseName(path: string): string {
+  return path.slice(path.lastIndexOf("/") + 1);
+}
+
+function folderOf(path: string): string | null {
+  const slash = path.lastIndexOf("/");
+  return path.startsWith("/") && slash >= 0 ? path.slice(0, slash) || "/" : null;
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 const NUDGE_LIMIT_MS = 1000; // Longest gap a new word fills
 
 class Workspace {
   project = $state<ProjectFile | null>(null);
-  fileName = $state<string | null>(null); // Null until the project has been saved
+  filePath = $state<string | null>(null); // Null until the project has been saved
+  fileName = $state<string | null>(null); // What the project is called in the title bar
+  private windowClosing = false;
   step = $state<StepId>("project");
   private savedSnapshot = $state("");
 
@@ -221,10 +260,15 @@ class Workspace {
       return;
     }
     this.confirm = {
-      title: "Discard unsaved changes?",
-      body: `Your changes to ${this.displayName} haven't been saved.`,
-      confirmLabel: "Discard changes",
-      action,
+      title: `Save changes to ${this.displayName}?`,
+      body: "Your changes will be lost if you don't save them.",
+      confirmLabel: "Save",
+      action: async () => {
+        if (await this.save()) {
+          action();
+        }
+      },
+      alternative: { label: "Don't save", action },
     };
   }
 
@@ -234,11 +278,31 @@ class Workspace {
     action?.();
   }
 
+  chooseAlternative() {
+    const action = this.confirm?.alternative?.action;
+    this.confirm = null;
+    action?.();
+  }
+
+  cancelConfirm() {
+    const cancel = this.confirm?.cancel;
+    this.confirm = null;
+    cancel?.();
+  }
+
+  // Asks a yes-or-no question, answering false if it's cancelled
+  private ask(request: Omit<ConfirmRequest, "action" | "cancel">): Promise<boolean> {
+    return new Promise((resolve) => {
+      this.confirm = { ...request, action: () => resolve(true), cancel: () => resolve(false) };
+    });
+  }
+
   // --- Opening and closing
 
-  private open(project: ProjectFile, fileName: string | null, savedSnapshot: string) {
+  private open(project: ProjectFile, filePath: string | null, fileName: string | null, savedSnapshot: string) {
     this.stopPlayback();
     this.project = project;
+    this.filePath = filePath;
     this.fileName = fileName;
     this.savedSnapshot = savedSnapshot;
     this.step = "project";
@@ -254,7 +318,7 @@ class Workspace {
       const project = defaultProject();
       project.cmudict = await findDefaultCmudict();
       useFont(project, await standardFont());
-      this.open(project, null, JSON.stringify(project));
+      this.open(project, null, null, JSON.stringify(project));
     });
   }
 
@@ -262,24 +326,114 @@ class Workspace {
     this.leaveProject(async () => {
       const project = sampleProject();
       useFont(project, await standardFont()); // Its font may not exist on this system
-      this.open(project, "county-line.rsans", JSON.stringify(project));
+      this.open(project, null, "county-line.rsans", JSON.stringify(project));
     });
   }
 
   openProject() {
-    this.notify("Opening project files arrives with the engine connection. Try the sample project for now.");
+    if (!isTauri()) {
+      this.notify("Opening project files needs the desktop app. Try the sample project here.");
+      return;
+    }
+    this.leaveProject(async () => {
+      const { open } = await import("@tauri-apps/plugin-dialog");
+      const chosen = await open({
+        title: "Open project",
+        defaultPath: this.filePath ? (folderOf(this.filePath) ?? undefined) : undefined,
+        filters: [{ name: "RSANS projects", extensions: ["rsans", "json"] }],
+      });
+      if (typeof chosen !== "string") {
+        return;
+      }
+      try {
+        const project = await invoke<ProjectFile>("open_project", { path: chosen });
+        this.open(project, chosen, baseName(chosen), JSON.stringify(project));
+      } catch (error) {
+        this.notify(`Can't open ${baseName(chosen)}: ${errorText(error)}`);
+      }
+    });
   }
 
-  save() {
-    if (this.project) {
-      this.notify("Saving arrives with the engine connection. Nothing has been written to disk.");
+  // Saves to the project's file, asking where first if it has none. Answers
+  // whether it was saved.
+  async save(): Promise<boolean> {
+    if (!this.project) {
+      return false;
     }
+    if (!this.filePath) {
+      return this.saveAs();
+    }
+    return this.writeProject(this.filePath, true);
+  }
+
+  // Saves to a file chosen now, which becomes the project's file
+  async saveAs(): Promise<boolean> {
+    if (!this.project) {
+      return false;
+    }
+    if (!isTauri()) {
+      this.notify("Saving needs the desktop app. Nothing has been written to disk.");
+      return false;
+    }
+    const { save } = await import("@tauri-apps/plugin-dialog");
+    const chosen = await save({
+      title: "Save project",
+      defaultPath: this.suggestedProjectPath(),
+      filters: [{ name: "RSANS projects", extensions: ["rsans"] }],
+    });
+    if (!chosen) {
+      return false;
+    }
+    // The dialog has already asked about replacing the name it was given, but
+    // not about the one with the extension put right
+    const path = withProjectExtension(chosen);
+    return this.writeProject(path, path === chosen || path === this.filePath);
+  }
+
+  private suggestedProjectPath(): string {
+    if (this.filePath) {
+      return withProjectExtension(this.filePath);
+    }
+    const name = (fileNameFrom(this.project?.header.title ?? "") || "untitled") + PROJECT_EXTENSION;
+    const folder = folderOf(this.project?.audio.path ?? "");
+    return folder ? `${folder}/${name}` : name;
+  }
+
+  private async writeProject(path: string, replace: boolean): Promise<boolean> {
+    if (!this.project) {
+      return false;
+    }
+    // What's saved is the project as it is now, even if it changes while saving
+    const snapshot = JSON.stringify(this.project);
+    try {
+      let saved = await invoke<boolean>("save_project", { path, project: JSON.parse(snapshot), replace });
+      if (!saved) {
+        const confirmed = await this.ask({
+          title: `Replace ${baseName(path)}?`,
+          body: `A file named ${baseName(path)} already exists in that folder. Saving replaces it.`,
+          confirmLabel: "Replace",
+        });
+        if (!confirmed) {
+          return false;
+        }
+        saved = await invoke<boolean>("save_project", { path, project: JSON.parse(snapshot), replace: true });
+      }
+    } catch (error) {
+      this.notify(errorText(error));
+      return false;
+    }
+    this.filePath = path;
+    this.fileName = baseName(path);
+    this.savedSnapshot = snapshot;
+    this.notify(`Saved ${baseName(path)}`);
+    return true;
   }
 
   closeProject() {
     this.leaveProject(() => {
       this.stopPlayback();
       this.project = null;
+      this.filePath = null;
       this.fileName = null;
       this.run = null;
     });
@@ -288,8 +442,23 @@ class Workspace {
   quit() {
     this.leaveProject(async () => {
       if (isTauri()) {
+        this.windowClosing = true;
         const { getCurrentWindow } = await import("@tauri-apps/api/window");
-        await getCurrentWindow().close();
+        await getCurrentWindow().destroy();
+      }
+    });
+  }
+
+  // The window's close button asks about unsaved changes as Quit does
+  async watchWindowClose() {
+    if (!isTauri()) {
+      return;
+    }
+    const { getCurrentWindow } = await import("@tauri-apps/api/window");
+    await getCurrentWindow().onCloseRequested((event) => {
+      if (!this.windowClosing && (this.dirty || this.running)) {
+        event.preventDefault();
+        this.quit();
       }
     });
   }
@@ -329,14 +498,30 @@ class Workspace {
     return errors;
   }
 
+  async chooseExportPath() {
+    if (!isTauri()) {
+      this.notify("File dialogs need the desktop app. Type a path here.");
+      return;
+    }
+    const { save } = await import("@tauri-apps/plugin-dialog");
+    const chosen = await save({
+      title: "Save video as",
+      defaultPath: this.exportPath || this.suggestedExportPath() || undefined,
+      filters: [{ name: "MP4 video", extensions: ["mp4"] }],
+    });
+    if (chosen) {
+      this.exportPath = /\.mp4$/i.test(chosen) ? chosen : `${chosen}.mp4`;
+    }
+  }
+
+  // Named after the project, in its folder once it's saved
   suggestedExportPath(): string {
-    const base = (this.fileName ?? this.project?.header.title ?? "")
-      .replace(/\.rsans$/, "")
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-    return base ? `${base}.mp4` : "";
+    const base = fileNameFrom((this.fileName ?? this.project?.header.title ?? "").replace(/\.(rsans|json)$/, ""));
+    if (!base) {
+      return "";
+    }
+    const folder = this.filePath ? folderOf(this.filePath) : null;
+    return folder ? `${folder}/${base}.mp4` : `${base}.mp4`;
   }
 
   // Starts a run, asking first if it would replace words you may have corrected

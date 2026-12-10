@@ -32,7 +32,7 @@
     <label for="export-path" class="mb-1 block text-dim">Save video as</label>
     <div class="flex gap-1.5">
       <input id="export-path" class="input font-mono text-[12px]" spellcheck="false" bind:value={ws.exportPath} placeholder="song.mp4" />
-      <button class="btn" onclick={() => ws.notify("File dialogs arrive with the engine connection. Type a path for now.")}>Browse…</button>
+      <button class="btn" onclick={() => ws.chooseExportPath()}>Browse…</button>
     </div>
     {#if ws.exportPath}
       <p class="mt-1 text-[11.5px] text-faint">Subtitles are saved beside it as <span class="font-mono">{subtitlePath}</span></p>

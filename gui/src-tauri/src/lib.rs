@@ -1,5 +1,6 @@
 mod engine;
 mod fonts;
+mod project;
 
 use std::path::{Path, PathBuf};
 
@@ -121,7 +122,9 @@ pub fn run() {
             read_font,
             read_audio,
             engine::engine_run,
-            engine::engine_control
+            engine::engine_control,
+            project::open_project,
+            project::save_project
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
