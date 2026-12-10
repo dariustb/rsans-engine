@@ -2,6 +2,7 @@
 // selected word, the playhead and any running step.
 
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { standardFont, type FontFace } from "./fonts.svelte";
 import { engine, type EngineEvent, type EngineRun } from "./engine";
 import { sampleProject } from "./engine-simulated";
 import {
@@ -19,6 +20,13 @@ import {
 // The bundled dictionary if it's there, so new projects can detect rhymes without asking
 async function findDefaultCmudict(): Promise<string | null> {
   return isTauri() ? invoke<string | null>("default_cmudict").catch(() => null) : null;
+}
+
+function useFont(project: ProjectFile, font: FontFace | null) {
+  if (font) {
+    project.header.fontName = project.layout.fontName = font.name;
+    project.header.fontPath = project.layout.fontPath = font.path;
+  }
 }
 
 export const STEPS = [
@@ -226,13 +234,15 @@ class Workspace {
     this.leaveProject(async () => {
       const project = defaultProject();
       project.cmudict = await findDefaultCmudict();
+      useFont(project, await standardFont());
       this.open(project, null, JSON.stringify(project));
     });
   }
 
   openSampleProject() {
-    this.leaveProject(() => {
+    this.leaveProject(async () => {
       const project = sampleProject();
+      useFont(project, await standardFont()); // Its font may not exist on this system
       this.open(project, "county-line.rsans", JSON.stringify(project));
     });
   }

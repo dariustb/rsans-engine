@@ -1,4 +1,8 @@
+mod fonts;
+
 use std::path::{Path, PathBuf};
+
+use tauri::ipc::Response;
 
 /// Where the engine's build puts the pronouncing dictionary, from the repository root.
 const CMUDICT: &str = "data/cmudict.dict";
@@ -30,11 +34,77 @@ fn default_cmudict() -> Option<String> {
         .and_then(|path| path.into_os_string().into_string().ok())
 }
 
+#[tauri::command(async)]
+fn list_fonts() -> &'static [fonts::FontFamily] {
+    fonts::library()
+}
+
+/// The face new projects start with on this system.
+#[tauri::command(async)]
+fn standard_font() -> Option<&'static fonts::FontFace> {
+    fonts::standard_face(fonts::library())
+}
+
+#[tauri::command(async)]
+fn inspect_font(path: String) -> Result<Vec<fonts::FontFace>, String> {
+    fonts::faces_in_file(&path)
+}
+
+fn has_extension(path: &str, extensions: &[&str]) -> bool {
+    Path::new(path)
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extensions.iter().any(|wanted| extension.eq_ignore_ascii_case(wanted)))
+}
+
+/// A cover image, for the preview. Only files of the types a cover can be are
+/// read. The webview can't draw TGA, so those are converted to PNG.
+fn cover_bytes(path: &str) -> Result<Vec<u8>, String> {
+    if !has_extension(path, &["png", "jpg", "jpeg", "bmp", "gif", "tga"]) {
+        return Err("Not a cover image type".to_owned());
+    }
+    let data = std::fs::read(path).map_err(|error| error.to_string())?;
+    if !has_extension(path, &["tga"]) {
+        return Ok(data);
+    }
+    let image = image::load_from_memory_with_format(&data, image::ImageFormat::Tga).map_err(|error| error.to_string())?;
+    let mut png = std::io::Cursor::new(Vec::new());
+    image.write_to(&mut png, image::ImageFormat::Png).map_err(|error| error.to_string())?;
+    Ok(png.into_inner())
+}
+
+#[tauri::command(async)]
+fn read_cover(path: String) -> Result<Response, String> {
+    cover_bytes(&path).map(Response::new)
+}
+
+/// A font file, so the preview can draw with fonts that aren't installed.
+#[tauri::command(async)]
+fn read_font(path: String) -> Result<Response, String> {
+    if !has_extension(&path, &["ttf", "otf", "ttc"]) {
+        return Err("Not a font file type".to_owned());
+    }
+    std::fs::read(&path).map(Response::new).map_err(|error| error.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![app_version, default_cmudict])
+        .setup(|_| {
+            // Reading every font takes a moment, so it's ready before it's needed
+            std::thread::spawn(fonts::library);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            app_version,
+            default_cmudict,
+            list_fonts,
+            standard_font,
+            inspect_font,
+            read_cover,
+            read_font
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
@@ -49,6 +119,24 @@ mod tests {
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(&folder).unwrap();
         folder
+    }
+
+    #[test]
+    fn a_tga_cover_is_converted_to_png() {
+        let folder = temp_folder("tga");
+        let path = folder.join("cover.TGA");
+        image::RgbImage::new(2, 1).save_with_format(&path, image::ImageFormat::Tga).unwrap();
+
+        let bytes = cover_bytes(path.to_str().unwrap()).unwrap();
+
+        assert_eq!(image::guess_format(&bytes).unwrap(), image::ImageFormat::Png);
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn files_of_other_types_are_not_read_as_covers_or_fonts() {
+        assert!(cover_bytes("/etc/passwd").is_err());
+        assert!(!has_extension("/etc/passwd", &["ttf", "otf", "ttc"]));
     }
 
     #[test]

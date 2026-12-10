@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { onMount, tick } from "svelte";
   import AboutDialog from "#lib/components/AboutDialog.svelte";
   import Dialog from "#lib/components/Dialog.svelte";
   import MenuBar from "#lib/components/MenuBar.svelte";
@@ -9,6 +9,7 @@
   import Transport from "#lib/components/Transport.svelte";
   import VideoPreview from "#lib/components/VideoPreview.svelte";
   import Welcome from "#lib/components/Welcome.svelte";
+  import { fonts } from "#lib/fonts.svelte.ts";
   import ExportStep from "#lib/steps/ExportStep.svelte";
   import Inspector from "#lib/steps/Inspector.svelte";
   import LyricsStep from "#lib/steps/LyricsStep.svelte";
@@ -16,6 +17,10 @@
   import RhymesStep from "#lib/steps/RhymesStep.svelte";
   import TranscribeStep from "#lib/steps/TranscribeStep.svelte";
   import { STEPS, ws } from "#lib/workspace.svelte.ts";
+
+  onMount(() => {
+    fonts.load().catch((error) => ws.notify(`Couldn't list the installed fonts: ${error}`));
+  });
 
   let wordInput = $state<HTMLInputElement>();
   let main = $state<HTMLElement>();

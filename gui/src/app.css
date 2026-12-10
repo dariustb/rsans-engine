@@ -18,6 +18,8 @@
   --color-warn: #e5b960;
   --color-bad: #ef8a82;
   --color-bad-line: #906566;
+  /* Keyboard focus and the box being edited: blue, so it can't be mistaken for an error */
+  --color-focus: #6ea8e0;
   --font-sans: system-ui, -apple-system, "Segoe UI", "Noto Sans", Ubuntu, Cantarell, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "DejaVu Sans Mono", "Liberation Mono", monospace;
 }
@@ -35,7 +37,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--color-focus);
     outline-offset: 1px;
   }
 
@@ -98,8 +100,26 @@
     border-radius: 4px;
     background: var(--color-base);
   }
+  /* Drawn by us rather than the system, so it matches the text boxes everywhere */
+  select.input {
+    appearance: none;
+    height: 2.3rem;
+    padding-right: 1.75rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23a9aaa8' stroke-width='1.5'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
+    background-position: right 0.6rem center;
+    background-repeat: no-repeat;
+  }
+  select.input option {
+    background: var(--color-base);
+    color: var(--color-fg);
+  }
   .input[aria-invalid="true"] {
     border-color: var(--color-bad-line);
+  }
+  .input:focus {
+    border-color: var(--color-focus);
+    outline: 1px solid var(--color-focus);
+    outline-offset: 0;
   }
 
   .panel-title {

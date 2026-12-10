@@ -1,5 +1,6 @@
 <script lang="ts">
   import Field from "#lib/components/Field.svelte";
+  import FontPicker from "#lib/components/FontPicker.svelte";
   import Icon from "#lib/components/Icon.svelte";
   import PathInput from "#lib/components/PathInput.svelte";
   import { sampleProject } from "#lib/engine-simulated.ts";
@@ -26,7 +27,6 @@
   }
 
   const IMAGE = { name: "Images", extensions: ["png", "jpg", "jpeg", "bmp", "gif", "tga"] };
-  const FONT = { name: "Fonts", extensions: ["ttf", "otf", "ttc"] };
   const AUDIO = { name: "Audio", extensions: ["wav", "flac", "ogg", "opus", "mp3", "aiff", "aif"] };
 
   const SECTION = "rounded border border-line bg-panel p-3";
@@ -51,16 +51,7 @@
         <PathInput {id} {invalid} {describedBy} placeholder={sample.header.media} title="Choose a cover image" filter={IMAGE} bind:value={project.header.media} />
       {/snippet}
     </Field>
-    <Field label="Header font" field="header.fontName" hint="The family name inside the font">
-      {#snippet children({ id, invalid, describedBy })}
-        <input {id} class="input" placeholder={sample.header.fontName} bind:value={project.header.fontName} aria-invalid={invalid} aria-describedby={describedBy} />
-      {/snippet}
-    </Field>
-    <Field label="Header font file" field="header.fontPath">
-      {#snippet children({ id, invalid, describedBy })}
-        <PathInput {id} {invalid} {describedBy} placeholder={sample.header.fontPath} title="Choose the header font file" filter={FONT} bind:value={project.header.fontPath} />
-      {/snippet}
-    </Field>
+    <FontPicker bind:font={project.header} field="header" label="Header" />
     <div class="grid grid-cols-2 gap-x-3">
       <Field label="Title size" field="header.titleSize">
         {#snippet children({ id, invalid, describedBy })}
@@ -93,7 +84,7 @@
       <h2 class={HEADING}>Transcription</h2>
       <Field label="Whisper model" field="model.path" hint="Bigger models are more accurate but slower">
         {#snippet children({ id, invalid, describedBy })}
-          <div class="flex gap-1.5">
+          <div class="flex items-center gap-1.5">
             <select
               class="input w-44! shrink-0"
               aria-label="Choose a Whisper model"
@@ -140,16 +131,7 @@
 
   <section class={SECTION}>
     <h2 class={HEADING}>Lyrics</h2>
-    <Field label="Lyrics font" field="layout.fontName">
-      {#snippet children({ id, invalid, describedBy })}
-        <input {id} class="input" placeholder={sample.layout.fontName} bind:value={project.layout.fontName} aria-invalid={invalid} aria-describedby={describedBy} />
-      {/snippet}
-    </Field>
-    <Field label="Lyrics font file" field="layout.fontPath">
-      {#snippet children({ id, invalid, describedBy })}
-        <PathInput {id} {invalid} {describedBy} placeholder={sample.layout.fontPath} title="Choose the lyrics font file" filter={FONT} bind:value={project.layout.fontPath} />
-      {/snippet}
-    </Field>
+    <FontPicker bind:font={project.layout} field="layout" label="Lyrics" />
     <div class="grid grid-cols-2 gap-x-3">
       <Field label="Font size" field="layout.fontSize">
         {#snippet children({ id, invalid, describedBy })}

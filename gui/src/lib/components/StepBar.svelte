@@ -19,12 +19,12 @@
       {@const state = ws.stepState(step.id)}
       {@const current = ws.project !== null && ws.step === step.id}
       {#if index > 0}
-        <span class="mx-0.5 text-line-strong"><Icon name="chevron" size={12} /></span>
+        <span class="mx-1 text-line-strong"><Icon name="chevron" size={12} /></span>
       {/if}
       <button
         disabled={!ws.project}
         aria-current={current ? "step" : undefined}
-        class="flex h-8 items-center gap-2 rounded px-2.5 enabled:hover:bg-hover disabled:text-faint/70 {current ? 'bg-raised font-semibold' : ''}"
+        class="flex h-8 items-center gap-2 rounded px-3 enabled:hover:bg-hover disabled:text-faint/70 {current ? 'bg-raised font-semibold' : ''}"
         onclick={() => ws.goToStep(step.id)}
       >
         <span
@@ -43,7 +43,11 @@
             {index + 1}
           {/if}
         </span>
-        {step.label}
+        <!-- The hidden bold copy holds the width, so selecting a step doesn't move the others -->
+        <span class="inline-grid">
+          <span class="[grid-area:1/1]">{step.label}</span>
+          <span aria-hidden="true" class="invisible [grid-area:1/1] font-semibold">{step.label}</span>
+        </span>
         {#if STATE_TEXT[state]}<span class="sr-only">({STATE_TEXT[state]})</span>{/if}
       </button>
     {/each}

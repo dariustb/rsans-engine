@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { invoke, isTauri } from "@tauri-apps/api/core";
+  import { fonts, loadPreviewFont } from "#lib/fonts.svelte.ts";
   import { ws } from "#lib/workspace.svelte.ts";
   import { groupColor, type Token } from "#lib/project.ts";
 
@@ -17,8 +19,76 @@
   const width = $derived(video.width > 0 ? video.width : 1080);
   const height = $derived(video.height > 0 ? video.height : 1920);
   const scale = $derived(Math.min(boxWidth / width, boxHeight / height) || 0);
-  // The cover fills the width; until images can be read it's shown square
-  const coverHeight = $derived(width);
+
+  // The cover fills the width, keeping its proportions as the engine does. With no image it's shown square.
+  let cover = $state<{ url: string; width: number; height: number } | null>(null);
+  let coverFailed = $state(false);
+  const media = $derived(ws.project?.header.media ?? "");
+  const coverHeight = $derived(cover ? (cover.height * width) / cover.width : width);
+
+  $effect(() => {
+    const path = media;
+    cover = null;
+    coverFailed = false;
+    if (!path || !isTauri()) {
+      return;
+    }
+    let stale = false;
+    let url: string | undefined;
+    (async () => {
+      const data = await invoke<ArrayBuffer>("read_cover", { path });
+      if (stale) {
+        return;
+      }
+      url = URL.createObjectURL(new Blob([data]));
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      if (!stale) {
+        cover = { url, width: image.naturalWidth, height: image.naturalHeight };
+      }
+    })().catch(() => {
+      coverFailed = !stale;
+    });
+    return () => {
+      stale = true;
+      if (url) {
+        URL.revokeObjectURL(url);
+      }
+    };
+  });
+
+  // Draws with the chosen file, which may not be installed, or else the font's name
+  function previewFamily(font: { fontName: string; fontPath: string } | undefined) {
+    let loaded = $state<string | null>(null);
+    $effect(() => {
+      const path = font?.fontPath;
+      loaded = null;
+      if (path && isTauri()) {
+        let stale = false;
+        loadPreviewFont(path).then(
+          (family) => {
+            if (!stale) {
+              loaded = family;
+            }
+          },
+          () => {},
+        );
+        return () => {
+          stale = true;
+        };
+      }
+    });
+    return {
+      get family() {
+        return [loaded, font?.fontName].filter(Boolean).map((name) => `"${name}"`).join(", ") || undefined;
+      },
+      // A chosen style is drawn as it is; only a face named after its family gets the video's added weight
+      get weight() {
+        return font && fonts.find(font.fontPath, font.fontName)?.thickened === false ? "normal" : "bold";
+      },
+    };
+  }
 
   const lines = $derived.by(() => {
     const byLine = new Map<number, Token[]>();
@@ -30,6 +100,22 @@
 
   const header = $derived(ws.project?.header);
   const layout = $derived(ws.project?.layout);
+  const headerFont = previewFamily({
+    get fontName() {
+      return header?.fontName ?? "";
+    },
+    get fontPath() {
+      return header?.fontPath ?? "";
+    },
+  });
+  const lyricsFont = previewFamily({
+    get fontName() {
+      return layout?.fontName ?? "";
+    },
+    get fontPath() {
+      return layout?.fontPath ?? "";
+    },
+  });
   const lineHeight = $derived((layout?.fontSize ?? 48) * FONT_HEIGHT);
   const titleHeight = $derived((header?.titleSize ?? 64) * FONT_HEIGHT);
 
@@ -58,30 +144,36 @@
           style:background={ws.project ? video.background : "var(--color-raised)"}
         >
           {#if ws.project}
-            <div
-              class="absolute inset-x-0 top-0 flex items-center justify-center text-[#7d8087]"
-              style:height="{coverHeight}px"
-              style:background="repeating-linear-gradient(45deg, #3a3d44 0 40px, #33363c 40px 80px)"
-              style:font-size="{width * 0.035}px"
-            >
-              Cover image
-            </div>
+            {#if cover}
+              <img class="absolute inset-x-0 top-0 max-w-none" src={cover.url} alt="" style:width="{width}px" style:height="{coverHeight}px" />
+            {:else}
+              <div
+                class="absolute inset-x-0 top-0 flex items-center justify-center text-[#7d8087]"
+                style:height="{coverHeight}px"
+                style:background="repeating-linear-gradient(45deg, #3a3d44 0 40px, #33363c 40px 80px)"
+                style:font-size="{width * 0.035}px"
+              >
+                {coverFailed ? "Can't read this image" : "Cover image"}
+              </div>
+            {/if}
 
             <div
-              class="absolute left-1/2 -translate-x-1/2 whitespace-nowrap bg-accent text-center font-bold text-black"
+              class="absolute left-1/2 -translate-x-1/2 whitespace-nowrap bg-accent text-center text-black"
               style:top="{coverHeight - titleHeight}px"
               style:padding="0 {HEADER_PADDING}px"
-              style:font-family={header?.fontName || undefined}
+              style:font-family={headerFont.family}
+              style:font-weight={headerFont.weight}
             >
               <div style:font-size="{header?.titleSize}px" style:line-height={FONT_HEIGHT}>{header?.title || "Title"}</div>
               <div style:font-size="{header?.artistSize}px" style:line-height={FONT_HEIGHT}>{header?.artist || "Artist"}</div>
             </div>
 
             <div
-              class="absolute whitespace-pre font-bold text-black"
+              class="absolute whitespace-pre text-black"
               style:left="{LEFT_MARGIN}px"
               style:top="{coverHeight + LYRICS_GAP}px"
-              style:font-family={layout?.fontName || undefined}
+              style:font-family={lyricsFont.family}
+              style:font-weight={lyricsFont.weight}
               style:font-size="{layout?.fontSize}px"
               style:line-height="{lineHeight}px"
             >

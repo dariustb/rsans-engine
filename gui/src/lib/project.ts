@@ -62,6 +62,13 @@ function checkRequired(errors: ValidationError[], field: string, value: string |
   }
 }
 
+// A font's name and file are chosen together, so they're one thing to fix
+function checkFont(errors: ValidationError[], field: string, font: { fontName: string; fontPath: string }) {
+  if (!font.fontName.trim() || !font.fontPath.trim()) {
+    errors.push({ field: `${field}.fontName`, message: REQUIRED });
+  }
+}
+
 function checkPositive(errors: ValidationError[], field: string, value: number) {
   if (!(value > 0)) {
     errors.push({ field, message: "must be greater than 0" });
@@ -98,16 +105,14 @@ function checkVisuals(p: ProjectFile, errors: ValidationError[]) {
   checkPositive(errors, "header.titleSize", p.header.titleSize);
   checkRequired(errors, "header.artist", p.header.artist);
   checkPositive(errors, "header.artistSize", p.header.artistSize);
-  checkRequired(errors, "header.fontName", p.header.fontName);
-  checkRequired(errors, "header.fontPath", p.header.fontPath);
+  checkFont(errors, "header", p.header);
   checkRequired(errors, "header.media", p.header.media);
   checkPositive(errors, "video.width", p.video.width);
   checkEven(errors, "video.width", p.video.width);
   checkPositive(errors, "video.height", p.video.height);
   checkEven(errors, "video.height", p.video.height);
   checkRequired(errors, "video.background", p.video.background);
-  checkRequired(errors, "layout.fontName", p.layout.fontName);
-  checkRequired(errors, "layout.fontPath", p.layout.fontPath);
+  checkFont(errors, "layout", p.layout);
   checkPositive(errors, "layout.fontSize", p.layout.fontSize);
   checkPositive(errors, "layout.lineHeight", p.layout.lineHeight);
 }

@@ -44,7 +44,8 @@
       document.querySelector<HTMLDetailsElement>("#advanced-settings")?.setAttribute("open", "");
     }
     setTimeout(() => {
-      const target = document.getElementById(`field-${field}`);
+      // A font's file has no box of its own: it's chosen with the font
+      const target = document.getElementById(`field-${field.replace(".fontPath", ".fontName")}`);
       target?.scrollIntoView({ block: "center" });
       target?.focus();
     });
