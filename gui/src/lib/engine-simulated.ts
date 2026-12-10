@@ -66,7 +66,7 @@ function detectRhymes(tokens: Token[]): Token[] {
 export const simulatedEngine: Engine = {
   connected: false,
 
-  run(step: EngineStep, project: ProjectFile, output: string | null, onEvent: (e: EngineEvent) => void): EngineRun {
+  run(step: EngineStep, project: ProjectFile, output: string | null, _ffmpeg: string, onEvent: (e: EngineEvent) => void): EngineRun {
     let paused = false;
     let cancelled = false;
 

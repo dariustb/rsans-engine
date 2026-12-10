@@ -5,26 +5,18 @@
   import PathInput from "#lib/components/PathInput.svelte";
   import { sampleProject } from "#lib/engine-simulated.ts";
   import { defaultProject, type ProjectFile } from "#lib/project.ts";
-  import { ws } from "#lib/workspace.svelte.ts";
-
-  // The Whisper models offered: one per size, English-only where there's a choice
-  const MODELS = [
-    ["tiny.en", "75 MiB"],
-    ["base.en", "142 MiB"],
-    ["small.en", "466 MiB"],
-    ["medium.en", "1.5 GiB"],
-    ["large-v3", "2.9 GiB"],
-    ["large-v3-turbo", "1.5 GiB"],
-  ];
+  import { modelLabel, ws } from "#lib/workspace.svelte.ts";
 
   const project = $derived(ws.project as ProjectFile);
 
   // Shown in empty boxes as examples of what goes there
   const sample = sampleProject();
 
-  function modelPath(name: string): string {
-    return `models/ggml-${name}.bin`;
-  }
+  // The models offered: whisper.cpp's main ones, or all with "Show all", and
+  // always the project's own
+  let showAllModels = $state(false);
+  const chosenModel = $derived(ws.models.find((model) => model.path === project.model.path) ?? null);
+  const offeredModels = $derived(ws.models.filter((model) => showAllModels || model.main || model === chosenModel));
 
   const IMAGE = { name: "Images", extensions: ["png", "jpg", "jpeg", "bmp", "gif", "tga"] };
   const AUDIO = { name: "Audio", extensions: ["wav", "flac", "ogg", "opus", "mp3", "aiff", "aif"] };
@@ -82,27 +74,74 @@
 
     <section class={SECTION}>
       <h2 class={HEADING}>Transcription</h2>
-      <Field label="Whisper model" field="model.path" hint="Bigger models are more accurate but slower">
+      <Field label="Whisper model" field="model.path" hint="Bigger models are more accurate but slower. ✓ marks the ones installed.">
         {#snippet children({ id, invalid, describedBy })}
           <div class="flex items-center gap-1.5">
             <select
-              class="input w-44! shrink-0"
+              class="input w-52! shrink-0"
               aria-label="Choose a Whisper model"
-              value={MODELS.find(([name]) => modelPath(name) === project.model.path)?.[0] ?? ""}
+              disabled={ws.models.length === 0}
+              value={chosenModel?.name ?? ""}
               onchange={(event) => {
-                const name = event.currentTarget.value;
-                if (name) {
-                  project.model.path = modelPath(name);
+                const select = event.currentTarget;
+                if (select.value) {
+                  ws.chooseModel(select.value);
                 }
+                // Stays on the project's model until one is chosen (a download may be declined)
+                select.value = chosenModel?.name ?? "";
               }}
             >
               <option value="">Other file</option>
-              {#each MODELS as [name, size] (name)}
-                <option value={name}>{name} ({size})</option>
+              {#each offeredModels as model (model.name)}
+                <option value={model.name}>{modelLabel(model)}</option>
               {/each}
             </select>
             <PathInput {id} {invalid} {describedBy} placeholder={sample.model.path} title="Choose a Whisper model" filter={{ name: "Whisper models", extensions: ["bin"] }} bind:value={project.model.path} />
           </div>
+          <div class="mt-1.5 flex items-center gap-3 text-[11.5px] text-faint">
+            {#if ws.modelsListed && ws.models.length === 0}
+              <span class="text-warn">No models found in {ws.settings.whisperDir || "the whisper.cpp folder"}. Set the whisper.cpp folder under Advanced settings.</span>
+            {:else if ws.models.length > 0}
+              <label class="flex items-center gap-1.5">
+                <input type="checkbox" class="accent-accent" bind:checked={showAllModels} />
+                Show all, including multilingual and quantized models
+              </label>
+            {/if}
+          </div>
+          {#if ws.download}
+            {@const download = ws.download}
+            <div class="mt-2 rounded border border-line bg-base p-2" aria-live="polite">
+              <div class="flex items-center gap-2">
+                <span class="flex-1">
+                  {#if download.status === "running"}
+                    Downloading {download.name}… {Math.round(download.fraction * 100)}%
+                  {:else if download.status === "done"}
+                    Downloaded {download.name}
+                  {:else if download.status === "cancelled"}
+                    Download of {download.name} cancelled
+                  {:else}
+                    <span class="text-bad">{download.error ?? `Couldn't download ${download.name}`}</span>
+                  {/if}
+                </span>
+                {#if download.status === "running"}
+                  <button class="btn" onclick={() => ws.cancelDownload()}>Cancel</button>
+                {:else}
+                  <button class="btn btn-icon" aria-label="Dismiss" onclick={() => ws.dismissDownload()}><Icon name="close" size={11} /></button>
+                {/if}
+              </div>
+              {#if download.status === "running"}
+                <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-raised">
+                  <div class="h-full rounded-full bg-accent transition-[width] duration-500 ease-out" style:width="{download.fraction * 100}%"></div>
+                </div>
+              {/if}
+              {#if download.log.length > 0}
+                <details class="mt-1.5" open={download.status === "failed"}>
+                  <summary class="cursor-default text-[11.5px] text-faint">Log</summary>
+                  <pre class="mt-1 max-h-32 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-dim">{download.log.join("\n")}</pre>
+                </details>
+              {/if}
+            </div>
+          {/if}
         {/snippet}
       </Field>
     </section>
@@ -187,12 +226,12 @@
       </Field>
       <Field label="FFmpeg" field="settings.ffmpeg" hint="Belongs to this computer, not the project.">
         {#snippet children({ id, invalid, describedBy })}
-          <PathInput {id} {invalid} {describedBy} title="Choose the FFmpeg program" bind:value={ws.settings.ffmpegPath} />
+          <PathInput {id} {invalid} {describedBy} title="Choose the FFmpeg program" bind:value={() => ws.settings.ffmpegPath, (value) => ws.setSetting("ffmpegPath", value)} />
         {/snippet}
       </Field>
-      <Field label="whisper.cpp folder" field="settings.whisperDir" hint="Where models are stored. Belongs to this computer, not the project.">
+      <Field label="whisper.cpp folder" field="settings.whisperDir" hint="Models are listed from and downloaded to its models folder. Belongs to this computer, not the project.">
         {#snippet children({ id, invalid, describedBy })}
-          <PathInput {id} {invalid} {describedBy} title="Choose the whisper.cpp folder" folder bind:value={ws.settings.whisperDir} />
+          <PathInput {id} {invalid} {describedBy} title="Choose the whisper.cpp folder" folder bind:value={() => ws.settings.whisperDir, (value) => ws.setSetting("whisperDir", value)} />
         {/snippet}
       </Field>
     </div>

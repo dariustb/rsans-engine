@@ -30,6 +30,7 @@ export interface Engine {
     step: EngineStep,
     project: ProjectFile,
     output: string | null,
+    ffmpeg: string,
     onEvent: (event: EngineEvent) => void,
   ): EngineRun;
 }

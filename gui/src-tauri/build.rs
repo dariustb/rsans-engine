@@ -36,7 +36,29 @@ fn same_file_contents(a: &Path, b: &Path) -> bool {
     }
 }
 
+/// The whisper.cpp checkout models are listed from and downloaded to when none
+/// is chosen, as the terminal UI's is: `RSANS_WHISPER_CPP_DIR` from the engine's
+/// CMake configuration if set there, else the copy CMake fetched.
+fn whisper_dir() {
+    println!("cargo:rerun-if-env-changed=RSANS_WHISPER_CPP_DIR");
+    let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
+    let build = manifest.join("../../build");
+    let cache = build.join("CMakeCache.txt");
+    println!("cargo:rerun-if-changed={}", cache.display());
+    let configured = std::env::var("RSANS_WHISPER_CPP_DIR").ok().filter(|dir| !dir.is_empty()).or_else(|| {
+        std::fs::read_to_string(&cache).ok()?.lines().find_map(|line| {
+            let dir = line.strip_prefix("RSANS_WHISPER_CPP_DIR:PATH=")?.trim();
+            (!dir.is_empty()).then(|| dir.to_owned())
+        })
+    });
+    let fetched = build.join("_deps/whisper-src");
+    let fetched = fetched.canonicalize().unwrap_or_else(|_| std::path::absolute(&fetched).unwrap());
+    let dir = configured.unwrap_or_else(|| fetched.to_string_lossy().into_owned());
+    println!("cargo:rustc-env=RSANS_WHISPER_CPP_DIR={dir}");
+}
+
 fn main() {
     copy_engine();
+    whisper_dir();
     tauri_build::build()
 }

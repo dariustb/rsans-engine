@@ -1,6 +1,8 @@
 mod engine;
 mod fonts;
+mod models;
 mod project;
+mod settings;
 
 use std::path::{Path, PathBuf};
 
@@ -24,11 +26,15 @@ fn find_cmudict(start: &Path) -> Option<PathBuf> {
         .find(|path| path.is_file())
 }
 
-/// The dictionary new projects start with, if it's there. The app can be started
-/// from anywhere in the repository, so this looks up from both the working folder
-/// and the executable, and answers with a full path.
+/// The dictionary new projects start with: the one chosen last time if it's
+/// still there, else the bundled one. The app can be started from anywhere in
+/// the repository, so this looks up from both the working folder and the
+/// executable, and answers with a full path.
 #[tauri::command]
 fn default_cmudict() -> Option<String> {
+    if let Some(remembered) = settings::remembered_cmudict() {
+        return Some(remembered);
+    }
     let starts = [std::env::current_dir(), std::env::current_exe()];
     starts
         .into_iter()
@@ -107,6 +113,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(engine::Runs::default())
+        .manage(models::Downloads::default())
         .setup(|_| {
             // Reading every font takes a moment, so it's ready before it's needed
             std::thread::spawn(fonts::library);
@@ -124,13 +131,19 @@ pub fn run() {
             engine::engine_run,
             engine::engine_control,
             project::open_project,
-            project::save_project
+            project::save_project,
+            settings::load_settings,
+            settings::save_setting,
+            models::whisper_models,
+            models::download_model,
+            models::cancel_download
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
             if let RunEvent::Exit = event {
                 engine::stop_all(&app.state::<engine::Runs>());
+                models::stop_download(&app.state::<models::Downloads>());
             }
         });
 }

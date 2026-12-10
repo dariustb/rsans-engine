@@ -25,6 +25,7 @@ tauri-plugin-dialog = "2"
 fontdb = "0.24.0"
 ttf-parser = "0.25.1"
 libc = "0.2"
+regex = "1"
 image = { version = "0.25.10", default-features = false, features = ["tga", "png"] }
 
 

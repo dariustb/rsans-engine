@@ -2600,6 +2600,7 @@ dependencies = [
  "fontdb",
  "image",
  "libc",
+ "regex",
  "serde",
  "serde_json",
  "tauri",

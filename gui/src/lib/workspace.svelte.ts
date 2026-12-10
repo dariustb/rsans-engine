@@ -1,7 +1,7 @@
 // Everything the editor is showing: the open project, the current step, the
 // selected word, the playhead and any running step.
 
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { untrack } from "svelte";
 import { AudioPlayer } from "./audio-player";
 import { standardFont, type FontFace } from "./fonts.svelte";
@@ -65,6 +65,52 @@ export interface RunState {
 }
 
 export type DialogId = "about" | "shortcuts";
+
+// A model whisper.cpp can download, from the backend (src-tauri/src/models.rs)
+export interface WhisperModel {
+  name: string;
+  path: string; // <whisper.cpp>/models/ggml-<name>.bin
+  installed: boolean;
+  sizeBytes: number | null;
+  sizeEstimated: boolean;
+  main: boolean; // Offered without "Show all"
+}
+
+export function formatSize(bytes: number): string {
+  const mib = 1024 * 1024;
+  return bytes >= 1024 * mib ? `${(bytes / (1024 * mib)).toFixed(1)} GiB` : `${Math.round(bytes / mib)} MiB`;
+}
+
+// "base.en ✓", "medium.en (1.5 GiB)" or "large-v3-q5_0 (~1.1 GiB)", as the terminal UI labels them
+export function modelLabel(model: WhisperModel): string {
+  if (model.installed) {
+    return `${model.name} ✓`;
+  }
+  if (model.sizeBytes === null) {
+    return `${model.name} (size unknown)`;
+  }
+  return `${model.name} (${model.sizeEstimated ? "~" : ""}${formatSize(model.sizeBytes)})`;
+}
+
+export interface DownloadState {
+  name: string;
+  stage: string | null;
+  fraction: number;
+  log: string[];
+  status: "running" | "done" | "failed" | "cancelled";
+  error: string | null;
+}
+
+type DownloadEvent =
+  | { event: "stage"; stage: string }
+  | { event: "progress"; fraction: number }
+  | { event: "log"; message: string }
+  | { event: "done"; output: string }
+  | { event: "error"; message: string }
+  | { event: "cancelled" };
+
+type SettingName = "ffmpegPath" | "whisperDir" | "cmudictPath";
+const SETTING_SAVE_DELAY_MS = 500;
 
 export interface ConfirmRequest {
   title: string;
@@ -141,7 +187,16 @@ class Workspace {
   exported = $state(false);
 
   // Settings of this computer rather than the project
+  // Settings of this computer, shared with the terminal UI through
+  // ~/.config/rsans/settings.json. These are the values in use.
   settings = $state({ ffmpegPath: "ffmpeg", whisperDir: "" });
+  private settingTimers = new Map<SettingName, ReturnType<typeof setTimeout>>();
+
+  // The models the whisper.cpp folder offers, and the one downloading
+  models = $state<WhisperModel[]>([]);
+  modelsListed = $state(false);
+  download = $state<DownloadState | null>(null);
+  private modelsRequest = 0;
 
   showPreview = $state(true);
   dialog = $state<DialogId | null>(null);
@@ -570,7 +625,7 @@ class Workspace {
 
       const output = step === "export" ? this.exportPath : null;
       const snapshot = JSON.parse(JSON.stringify(this.project)) as ProjectFile;
-      this.engineRun = engine.run(step, snapshot, output, (event) => this.onEngineEvent(event));
+      this.engineRun = engine.run(step, snapshot, output, this.settings.ffmpegPath, (event) => this.onEngineEvent(event));
       const result = await this.engineRun.finished;
       this.engineRun = null;
 
@@ -747,14 +802,164 @@ class Workspace {
     }
   }
 
+  // --- Settings and Whisper models
+
+  // Reads the settings in use and lists the models, at startup
+  async loadSettings() {
+    if (!isTauri()) {
+      return;
+    }
+    try {
+      const settings = await invoke<{ ffmpegPath: string; whisperDir: string }>("load_settings");
+      this.settings = { ffmpegPath: settings.ffmpegPath, whisperDir: settings.whisperDir };
+    } catch (error) {
+      this.notify(`Couldn't read the settings: ${errorText(error)}`);
+    }
+    await this.refreshModels();
+  }
+
+  // Changes a setting and saves it shortly after typing stops. Only the setting
+  // edited is saved, as in the terminal UI.
+  setSetting(name: "ffmpegPath" | "whisperDir", value: string) {
+    this.settings[name] = value;
+    this.saveSettingSoon(name, value);
+  }
+
+  private saveSettingSoon(name: SettingName, value: string) {
+    if (!isTauri()) {
+      return;
+    }
+    clearTimeout(this.settingTimers.get(name));
+    this.settingTimers.set(
+      name,
+      setTimeout(() => {
+        this.settingTimers.delete(name);
+        invoke("save_setting", { setting: name, value }).catch((error) => this.notify(errorText(error)));
+        if (name === "whisperDir") {
+          void this.refreshModels();
+        }
+      }, SETTING_SAVE_DELAY_MS),
+    );
+  }
+
+  async refreshModels() {
+    if (!isTauri()) {
+      return;
+    }
+    const request = ++this.modelsRequest;
+    const models = await invoke<WhisperModel[]>("whisper_models", { whisperDir: this.settings.whisperDir }).catch(() => []);
+    if (request === this.modelsRequest) {
+      this.models = models;
+      this.modelsListed = true;
+    }
+  }
+
+  modelDownloading = $derived(this.download?.status === "running");
+
+  // Uses an installed model, or offers to download one that isn't
+  chooseModel(name: string) {
+    const model = this.models.find((m) => m.name === name);
+    if (!model || !this.project) {
+      return;
+    }
+    if (model.installed) {
+      this.project.model.path = model.path;
+      return;
+    }
+    if (this.modelDownloading) {
+      this.notify("Wait for the model that's downloading, or cancel it first.");
+      return;
+    }
+    const size = model.sizeBytes === null ? "" : ` (${model.sizeEstimated ? "about " : ""}${formatSize(model.sizeBytes)})`;
+    this.confirm = {
+      title: `Download ${model.name}?`,
+      body: `${model.name} isn't installed. Downloading it${size} with whisper.cpp's download script puts it in ${folderOf(model.path) ?? "the whisper.cpp models folder"}.`,
+      confirmLabel: "Download",
+      action: () => void this.downloadModel(model),
+    };
+  }
+
+  private async downloadModel(model: WhisperModel) {
+    const project = this.project;
+    const state: DownloadState = { name: model.name, stage: null, fraction: 0, log: [], status: "running", error: null };
+    this.download = state;
+    const events = new Channel<DownloadEvent>();
+    events.onmessage = (event) => {
+      const download = this.download;
+      if (!download || download.name !== model.name) {
+        return;
+      }
+      switch (event.event) {
+        case "stage":
+          download.stage = event.stage;
+          break;
+        case "progress":
+          download.fraction = event.fraction;
+          break;
+        case "log":
+          download.log = [...download.log, event.message].slice(-200);
+          break;
+        case "error":
+          download.status = "failed";
+          download.error = event.message;
+          break;
+        case "cancelled":
+          download.status = "cancelled";
+          break;
+        case "done":
+          download.status = "done";
+          break;
+      }
+    };
+    let path: string | null = null;
+    try {
+      path = await invoke<string | null>("download_model", { whisperDir: this.settings.whisperDir, name: model.name, onEvent: events });
+    } catch (error) {
+      if (this.download) {
+        this.download.status = "failed";
+        this.download.error = errorText(error);
+      }
+    }
+    await this.refreshModels();
+    // Chosen for the project it was downloaded for, if that's still open
+    if (path && this.project && this.project === project) {
+      this.project.model.path = path;
+      this.notify(`Downloaded ${model.name}`);
+    }
+  }
+
+  cancelDownload() {
+    if (this.modelDownloading) {
+      invoke("cancel_download").catch(() => {});
+    }
+  }
+
+  dismissDownload() {
+    if (!this.modelDownloading) {
+      this.download = null;
+    }
+  }
+
   // --- Playback
 
   constructor() {
     if (this.player) {
       this.player.onEnded = () => this.stopPlayback();
     }
-    // A different audio file, or project, stops the song and loads the new one when next played
     $effect.root(() => {
+      // A dictionary chosen in a project is remembered for new ones, once it's
+      // a file. Opening a project doesn't count as choosing its dictionary.
+      let seen: { project: ProjectFile | null; cmudict: string | null } = { project: null, cmudict: null };
+      $effect(() => {
+        const project = this.project;
+        const cmudict = project?.cmudict ?? null;
+        const edited = project !== null && project === seen.project && cmudict !== seen.cmudict;
+        seen = { project, cmudict };
+        if (edited && cmudict) {
+          untrack(() => this.saveSettingSoon("cmudictPath", cmudict));
+        }
+      });
+      // A different audio file, or project, stops the song and loads the new one when next played
       $effect(() => {
         void this.project?.audio.path;
         untrack(() => {

@@ -21,6 +21,7 @@
   onMount(() => {
     fonts.load().catch((error) => ws.notify(`Couldn't list the installed fonts: ${error}`));
     void ws.watchWindowClose();
+    void ws.loadSettings();
   });
 
   let wordInput = $state<HTMLInputElement>();

@@ -11,12 +11,12 @@ type Control = "pause" | "resume" | "cancel";
 export const sidecarEngine: Engine = {
   connected: true,
 
-  run(step: EngineStep, project: ProjectFile, output: string | null, onEvent: (e: EngineEvent) => void): EngineRun {
+  run(step: EngineStep, project: ProjectFile, output: string | null, ffmpeg: string, onEvent: (e: EngineEvent) => void): EngineRun {
     const runId = crypto.randomUUID();
     const events = new Channel<EngineEvent>();
     events.onmessage = onEvent;
 
-    const finished = invoke<ProjectFile | null>("engine_run", { runId, step, project, output, onEvent: events }).catch(
+    const finished = invoke<ProjectFile | null>("engine_run", { runId, step, project, output, ffmpeg, onEvent: events }).catch(
       (error) => {
         onEvent({ event: "error", message: String(error), errors: [] });
         return null;

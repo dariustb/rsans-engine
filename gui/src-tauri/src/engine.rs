@@ -21,6 +21,8 @@ use serde_json::{Value, json};
 use tauri::State;
 use tauri::ipc::Channel;
 
+use crate::settings::expand_home;
+
 /// The engine's name, as `bundle.externalBin` installs it beside the app.
 const ENGINE: &str = "rsans";
 
@@ -160,33 +162,28 @@ fn forward_events(stdout: impl Read, on_event: &Channel<Value>) -> bool {
     ended
 }
 
+/// What one step is given.
+struct Job<'a> {
+    step: Step,
+    project: &'a Value,
+    /// The video, for an export
+    output: Option<&'a str>,
+    /// The ffmpeg program, if not the one on the PATH
+    ffmpeg: Option<&'a str>,
+}
+
 /// Runs one step and answers with the project it produced: the transcribed or
 /// rhymed project, or for an export the project as it was given. Answers null if
 /// the step failed or was cancelled, after an "error" or "cancelled" event.
-fn run_step(
-    runs: &Runs,
-    engine: &Path,
-    run_id: &str,
-    step: Step,
-    project: &Value,
-    output: Option<&str>,
-    on_event: &Channel<Value>,
-) -> Result<Option<Value>, String> {
+fn run_step(runs: &Runs, engine: &Path, run_id: &str, job: &Job, on_event: &Channel<Value>) -> Result<Option<Value>, String> {
     runs.0.lock().unwrap().entry(run_id.to_owned()).or_default();
-    let result = run_process(runs, engine, run_id, step, project, output, on_event);
+    let result = run_process(runs, engine, run_id, job, on_event);
     runs.0.lock().unwrap().remove(run_id);
     result
 }
 
-fn run_process(
-    runs: &Runs,
-    engine: &Path,
-    run_id: &str,
-    step: Step,
-    project: &Value,
-    output: Option<&str>,
-    on_event: &Channel<Value>,
-) -> Result<Option<Value>, String> {
+fn run_process(runs: &Runs, engine: &Path, run_id: &str, job: &Job, on_event: &Channel<Value>) -> Result<Option<Value>, String> {
+    let Job { step, project, output, ffmpeg } = *job;
     let folder = TempFolder::new(run_id)?;
     let input = folder.0.join("input.rsans");
     let project_text = serde_json::to_vec_pretty(project).map_err(|error| error.to_string())?;
@@ -198,8 +195,12 @@ fn run_process(
         _ => folder.0.join("output.rsans"),
     };
 
-    let mut child: Child = Command::new(engine)
-        .arg("--json")
+    let mut command = Command::new(engine);
+    command.arg("--json");
+    if let Some(ffmpeg) = ffmpeg.map(str::trim).filter(|ffmpeg| !ffmpeg.is_empty()) {
+        command.arg("--ffmpeg").arg(expand_home(ffmpeg));
+    }
+    let mut child: Child = command
         .arg(step.command())
         .arg("-i")
         .arg(&input)
@@ -276,10 +277,14 @@ pub fn engine_run(
     step: Step,
     project: Value,
     output: Option<String>,
+    ffmpeg: Option<String>,
     on_event: Channel<Value>,
 ) -> Option<Value> {
     engine_path()
-        .and_then(|engine| run_step(&runs, &engine, &run_id, step, &project, output.as_deref(), &on_event))
+        .and_then(|engine| {
+            let job = Job { step, project: &project, output: output.as_deref(), ffmpeg: ffmpeg.as_deref() };
+            run_step(&runs, &engine, &run_id, &job, &on_event)
+        })
         .unwrap_or_else(|message| {
         let _ = on_event.send(error_event(message));
         None
@@ -342,7 +347,8 @@ mod tests {
             }
             Ok(())
         });
-        let result = run_step(runs, &engine(), run_id, step, project, None, &channel).unwrap();
+        let job = Job { step, project, output: None, ffmpeg: None };
+        let result = run_step(runs, &engine(), run_id, &job, &channel).unwrap();
         let events = events.lock().unwrap().clone();
         (result, events)
     }
