@@ -34,7 +34,9 @@
       {#if actions}
         {@render actions()}
       {:else}
-        <button class="btn" onclick={onclose}>Close</button>
+        <!-- Focused first, rather than whatever comes first in the dialog -->
+        <!-- svelte-ignore a11y_autofocus -->
+        <button class="btn" autofocus onclick={onclose}>Close</button>
       {/if}
     </div>
   </div>
