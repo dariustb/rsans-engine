@@ -197,7 +197,7 @@
                   <span class="w-3 text-center" aria-hidden="true">{item.checked ? "•" : ""}</span>
                   <span class="flex-1">{item.label}</span>
                   {#if item.shortcut}
-                    <span class="pl-6 text-[11px] opacity-70">{item.shortcut}</span>
+                    <span class="pl-6 text-[0.8462rem] opacity-70">{item.shortcut}</span>
                   {/if}
                 </button>
               {:else}
@@ -210,7 +210,7 @@
     {/each}
   </div>
 
-  <div class="truncate px-3 text-[12px] text-dim">
+  <div class="truncate px-3 text-[0.9231rem] text-dim">
     {#if ws.project}
       <span class="text-fg">{ws.displayName}</span>{#if ws.dirty}<span title="Unsaved changes" class="ml-1 text-accent">●<span class="sr-only">Unsaved changes</span></span>{/if}
     {/if}

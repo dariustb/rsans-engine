@@ -102,7 +102,7 @@
     </div>
 
     {#if ws.showPreview}
-      <div class="hidden w-[min(22rem,28vw)] shrink-0 min-[1100px]:block">
+      <div class="hidden w-[min(30rem,34vw)] shrink-0 min-[1100px]:block">
         <VideoPreview />
       </div>
     {/if}

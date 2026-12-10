@@ -76,7 +76,8 @@
       <h2 class={HEADING}>Transcription</h2>
       <Field label="Whisper model" field="model.path" hint="Bigger models are more accurate but slower. ✓ marks the ones installed.">
         {#snippet children({ id, invalid, describedBy })}
-          <div class="flex items-center gap-1.5">
+          <!-- The path goes onto its own line when there isn't room for both -->
+          <div class="flex flex-wrap items-center gap-1.5">
             <select
               class="input w-52! shrink-0"
               aria-label="Choose a Whisper model"
@@ -96,9 +97,11 @@
                 <option value={model.name}>{modelLabel(model)}</option>
               {/each}
             </select>
-            <PathInput {id} {invalid} {describedBy} placeholder={sample.model.path} title="Choose a Whisper model" filter={{ name: "Whisper models", extensions: ["bin"] }} bind:value={project.model.path} />
+            <div class="flex min-w-64 grow">
+              <PathInput {id} {invalid} {describedBy} placeholder={sample.model.path} title="Choose a Whisper model" filter={{ name: "Whisper models", extensions: ["bin"] }} bind:value={project.model.path} />
+            </div>
           </div>
-          <div class="mt-1.5 flex items-center gap-3 text-[11.5px] text-faint">
+          <div class="mt-1.5 flex items-center gap-3 text-[0.8846rem] text-faint">
             {#if ws.modelsListed && ws.models.length === 0}
               <span class="text-warn">No models found in {ws.settings.whisperDir || "the whisper.cpp folder"}. Set the whisper.cpp folder under Advanced settings.</span>
             {:else if ws.models.length > 0}
@@ -136,8 +139,8 @@
               {/if}
               {#if download.log.length > 0}
                 <details class="mt-1.5" open={download.status === "failed"}>
-                  <summary class="cursor-default text-[11.5px] text-faint">Log</summary>
-                  <pre class="mt-1 max-h-32 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-dim">{download.log.join("\n")}</pre>
+                  <summary class="cursor-default text-[0.8846rem] text-faint">Log</summary>
+                  <pre class="mt-1 max-h-32 overflow-auto whitespace-pre-wrap font-mono text-[0.8462rem] text-dim">{download.log.join("\n")}</pre>
                 </details>
               {/if}
             </div>
@@ -205,7 +208,7 @@
         <Icon name="plus" />
       </button>
     </div>
-    <p class="text-[11.5px] text-faint">Each rhyme group takes the next color, starting over if there are more groups than colors.</p>
+    <p class="text-[0.8846rem] text-faint">Each rhyme group takes the next color, starting over if there are more groups than colors.</p>
   </section>
 
   <details id="advanced-settings" class="{SECTION} min-[1500px]:col-span-2">

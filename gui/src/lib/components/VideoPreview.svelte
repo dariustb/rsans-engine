@@ -131,7 +131,7 @@
 <aside aria-label="Video preview" class="flex h-full flex-col border-l border-line bg-base">
   <div class="flex h-8 shrink-0 items-center justify-between border-b border-line px-3">
     <h2 class="panel-title">Preview</h2>
-    <span class="tabular text-[11px] text-faint">{width} × {height}</span>
+    <span class="tabular text-[0.8462rem] text-faint">{width} × {height}</span>
   </div>
   <div class="flex min-h-0 flex-1 items-center justify-center p-3">
     <div bind:clientWidth={boxWidth} bind:clientHeight={boxHeight} class="flex h-full w-full items-center justify-center overflow-hidden">

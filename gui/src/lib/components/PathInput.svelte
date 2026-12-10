@@ -46,6 +46,6 @@
 </script>
 
 <div class="flex min-w-0 grow gap-1.5">
-  <input {id} class="input font-mono text-[12px]" bind:value {placeholder} spellcheck="false" aria-invalid={invalid} aria-describedby={describedBy} />
+  <input {id} class="input font-mono text-[0.9231rem]" bind:value {placeholder} spellcheck="false" aria-invalid={invalid} aria-describedby={describedBy} />
   <button class="btn" onclick={browse}>Browse…</button>
 </div>

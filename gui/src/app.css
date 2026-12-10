@@ -32,7 +32,8 @@
     background: var(--color-base);
     color: var(--color-fg);
     font-family: var(--font-sans);
-    font-size: 13px;
+    /* Every size in the app is relative to this one, so it all scales together */
+    font-size: 15px;
     color-scheme: dark;
   }
 
@@ -124,7 +125,7 @@
 
   .panel-title {
     color: var(--color-faint);
-    font-size: 11px;
+    font-size: 0.8462rem;
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;

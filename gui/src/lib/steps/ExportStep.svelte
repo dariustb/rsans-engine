@@ -31,11 +31,11 @@
   <div>
     <label for="export-path" class="mb-1 block text-dim">Save video as</label>
     <div class="flex gap-1.5">
-      <input id="export-path" class="input font-mono text-[12px]" spellcheck="false" bind:value={ws.exportPath} placeholder="song.mp4" />
+      <input id="export-path" class="input font-mono text-[0.9231rem]" spellcheck="false" bind:value={ws.exportPath} placeholder="song.mp4" />
       <button class="btn" onclick={() => ws.chooseExportPath()}>Browse…</button>
     </div>
     {#if ws.exportPath}
-      <p class="mt-1 text-[11.5px] text-faint">Subtitles are saved beside it as <span class="font-mono">{subtitlePath}</span></p>
+      <p class="mt-1 text-[0.8846rem] text-faint">Subtitles are saved beside it as <span class="font-mono">{subtitlePath}</span></p>
     {/if}
   </div>
 
@@ -43,7 +43,7 @@
     <button class="btn btn-primary" disabled={!ws.canRun("export")} onclick={() => ws.start("export")}>Export video</button>
     <button class="btn" disabled={!ws.canRun("full")} onclick={() => ws.start("full")}>Full run</button>
   </div>
-  <p class="-mt-1 text-[11.5px] text-faint">Full run transcribes, detects rhymes and exports in one go, replacing any corrections.</p>
+  <p class="-mt-1 text-[0.8846rem] text-faint">Full run transcribes, detects rhymes and exports in one go, replacing any corrections.</p>
 
   <RunPanel kinds={["export", "full"]} />
 

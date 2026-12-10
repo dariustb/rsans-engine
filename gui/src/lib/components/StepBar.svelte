@@ -28,7 +28,7 @@
         onclick={() => ws.goToStep(step.id)}
       >
         <span
-          class="flex size-[18px] items-center justify-center rounded-full border text-[10px] font-semibold tabular
+          class="flex size-[1.3846rem] items-center justify-center rounded-full border text-[0.7692rem] font-semibold tabular
             {state === 'done' ? 'border-ok/70 text-ok' : ''}
             {state === 'attention' ? 'border-warn text-warn' : ''}
             {state === 'running' ? 'border-accent text-accent animate-pulse' : ''}

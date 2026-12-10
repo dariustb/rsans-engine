@@ -2,7 +2,7 @@
   import { ws } from "#lib/workspace.svelte.ts";
 </script>
 
-<footer class="flex h-6 shrink-0 select-none items-center justify-between gap-4 border-t border-line bg-panel px-2.5 text-[11.5px] text-dim">
+<footer class="flex h-6 shrink-0 select-none items-center justify-between gap-4 border-t border-line bg-panel px-2.5 text-[0.8846rem] text-dim">
   <div class="min-w-0 truncate" role="status">
     {#if ws.notice}
       <span class="text-fg">{ws.notice}</span>

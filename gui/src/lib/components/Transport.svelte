@@ -31,7 +31,7 @@
   });
 </script>
 
-<section aria-label="Playback and timeline" class="flex h-[78px] shrink-0 select-none border-t border-line bg-panel">
+<section aria-label="Playback and timeline" class="flex h-[6rem] shrink-0 select-none border-t border-line bg-panel">
   <div class="flex w-44 shrink-0 flex-col justify-center gap-1.5 border-r border-line px-2.5">
     <div class="flex items-center gap-1">
       <button
@@ -46,7 +46,7 @@
         <Icon name="stop" />
       </button>
     </div>
-    <div class="tabular text-[12px] text-dim">
+    <div class="tabular text-[0.9231rem] text-dim">
       {#if ws.audioLoading}
         Loading audio…
       {:else}
@@ -61,7 +61,7 @@
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <div class="absolute inset-x-0 top-0 h-5 border-b border-line" onclick={seekFromPointer}>
         {#each ticks as tick (tick)}
-          <span class="tabular absolute top-0 h-full border-l border-line pl-1 text-[10px] leading-5 text-faint" style:left="{tick * PX_PER_SECOND}px">
+          <span class="tabular absolute top-0 h-full border-l border-line pl-1 text-[0.7692rem] leading-5 text-faint" style:left="{tick * PX_PER_SECOND}px">
             {formatTime(tick * 1000)}
           </span>
         {/each}
@@ -75,7 +75,7 @@
             <button
               tabindex="-1"
               title={token.text}
-              class="absolute top-3 flex h-7 items-center overflow-hidden whitespace-nowrap rounded-[2px] px-1 text-[10.5px] {ws.selectedWord === index ? 'outline-2 outline-accent' : ''} {color ? '' : 'bg-hover text-fg'}"
+              class="absolute top-3 flex h-7 items-center overflow-hidden whitespace-nowrap rounded-[2px] px-1 text-[0.8077rem] {ws.selectedWord === index ? 'outline-2 outline-accent' : ''} {color ? '' : 'bg-hover text-fg'}"
               style:left="{(token.startMs / 1000) * PX_PER_SECOND}px"
               style:width="{Math.max(((token.endMs - token.startMs) / 1000) * PX_PER_SECOND, 2)}px"
               style:background={color}

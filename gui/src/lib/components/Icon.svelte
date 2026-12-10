@@ -12,13 +12,15 @@
     close: "M4 4l8 8M12 4l-8 8",
   } as const;
 
+  // Sizes are in pixels at the app's original 13px text, and scale with the text
   let { name, size = 14 }: { name: keyof typeof PATHS; size?: number } = $props();
+  const length = $derived(`${size / 13}rem`);
   const filled = $derived(name === "play" || name === "pause" || name === "stop");
 </script>
 
 <svg
-  width={size}
-  height={size}
+  style:width={length}
+  style:height={length}
   viewBox="0 0 16 16"
   aria-hidden="true"
   fill={filled ? "currentColor" : "none"}

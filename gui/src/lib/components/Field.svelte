@@ -23,13 +23,13 @@
 </script>
 
 <div class="grid grid-cols-[8.5rem_minmax(0,1fr)] items-start gap-x-3 py-1">
-  <label for={id} class="pt-[7px] text-dim">{label}</label>
+  <label for={id} class="pt-[0.5385rem] text-dim">{label}</label>
   <div>
     {@render children({ id, invalid: errors.length > 0, describedBy })}
     {#if messages.length > 0}
-      <p id="{id}-error" class="mt-1 text-[11.5px] text-bad">{messages.join("; ")}</p>
+      <p id="{id}-error" class="mt-1 text-[0.8846rem] text-bad">{messages.join("; ")}</p>
     {:else if hint}
-      <p class="mt-1 text-[11.5px] text-faint">{hint}</p>
+      <p class="mt-1 text-[0.8846rem] text-faint">{hint}</p>
     {/if}
   </div>
 </div>

@@ -76,13 +76,13 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div bind:this={sheet} class="py-2" onkeydown={onKeydown}>
-  <p class="select-none pb-2 pl-[3.75rem] text-[11.5px] text-faint">
+  <p class="select-none pb-2 pl-[3.75rem] text-[0.8846rem] text-faint">
     Arrow keys move · Enter edits · A or B adds after or before · Delete removes · Space plays from the word
   </p>
   {#each lines as { line, words } (line)}
-    <div class="grid grid-cols-[3.25rem_minmax(0,1fr)] items-baseline gap-x-2 py-[3px]">
-      <span class="tabular select-none text-right text-[11px] text-faint">{formatTime(words[0].token.startMs)}</span>
-      <div class="flex flex-wrap gap-x-[3px] gap-y-1 text-[15px] leading-6">
+    <div class="grid grid-cols-[3.25rem_minmax(0,1fr)] items-baseline gap-x-2 py-[0.2308rem]">
+      <span class="tabular select-none text-right text-[0.8462rem] text-faint">{formatTime(words[0].token.startMs)}</span>
+      <div class="flex flex-wrap gap-x-[3px] gap-y-1 text-[1.1538rem] leading-6">
         {#each words as { token, index } (token.id)}
           {@const selected = ws.selectedWord === index}
           {@const sung = ws.isBeingSung(token)}

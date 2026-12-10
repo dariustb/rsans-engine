@@ -117,7 +117,7 @@
         <span class="tabular text-faint">{run.log.length}</span>
       </button>
       {#if logOpen}
-        <pre class="max-h-44 overflow-auto border-t border-line bg-base px-3 py-2 font-mono text-[11.5px] leading-relaxed text-dim">{run.log.join("\n") || "Nothing logged yet"}</pre>
+        <pre class="max-h-44 overflow-auto border-t border-line bg-base px-3 py-2 font-mono text-[0.8846rem] leading-relaxed text-dim">{run.log.join("\n") || "Nothing logged yet"}</pre>
       {/if}
     </div>
   </section>

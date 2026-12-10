@@ -71,7 +71,7 @@
           }}
         />
         {#if token.text.trim() === ""}
-          <p class="mt-1 text-[11.5px] text-bad">A word must not be empty. Delete it if it was never sung.</p>
+          <p class="mt-1 text-[0.8846rem] text-bad">A word must not be empty. Delete it if it was never sung.</p>
         {/if}
       </div>
     </div>
@@ -112,7 +112,7 @@
           {#each NUDGES as nudge (nudge.id)}
             <div class="flex items-center justify-between py-0.5">
               <span class="w-12">{nudge.label}</span>
-              <span class="tabular flex-1 text-[12px] text-dim">{timeOf(nudge.id)}</span>
+              <span class="tabular flex-1 text-[0.9231rem] text-dim">{timeOf(nudge.id)}</span>
               <div class="flex gap-1">
                 <button class="btn btn-icon h-6! w-6!" disabled={ws.running} aria-label="{nudge.label} 50 milliseconds earlier" onclick={() => ws.nudgeWord(ws.selectedWord, nudge.id, -NUDGE_MS)}>
                   <Icon name="minus" size={12} />
@@ -163,7 +163,7 @@
                 <span class="flex size-3.5 shrink-0 items-center justify-center rounded-sm" style:background={color} style:color={textOn(color)}>
                   {#if token.rhymeIndex === group}<Icon name="check" size={10} />{/if}
                 </span>
-                <span class="min-w-0 text-[12px] leading-tight {token.rhymeIndex === group ? 'text-fg' : 'text-dim'}">{wordsOf(words)}</span>
+                <span class="min-w-0 text-[0.9231rem] leading-tight {token.rhymeIndex === group ? 'text-fg' : 'text-dim'}">{wordsOf(words)}</span>
               </button>
             {/each}
             <button class="flex min-h-7 items-center gap-2 rounded px-1.5 text-left enabled:hover:bg-hover" onclick={() => ws.setWordRhyme(ws.selectedWord, ws.newRhymeGroup())}>
