@@ -82,7 +82,7 @@
   <StepBar />
 
   <div class="flex min-h-0 flex-1">
-    <main bind:this={main} class="min-w-0 flex-1 overflow-y-auto bg-base">
+    <main bind:this={main} class="min-w-0 flex-1 overflow-y-auto bg-grain">
       {#if !ws.project}
         <Welcome />
       {:else if ws.step === "project"}

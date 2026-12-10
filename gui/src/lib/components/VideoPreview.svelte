@@ -128,7 +128,7 @@
   }
 </script>
 
-<aside aria-label="Video preview" class="flex h-full flex-col border-l border-line bg-base">
+<aside aria-label="Video preview" class="flex h-full flex-col border-l border-line bg-grain">
   <div class="flex h-8 shrink-0 items-center justify-between border-b border-line px-3">
     <h2 class="panel-title">Preview</h2>
     <span class="tabular text-[0.8462rem] text-faint">{width} × {height}</span>

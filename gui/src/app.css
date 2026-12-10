@@ -24,12 +24,29 @@
   --font-mono: ui-monospace, "SF Mono", "DejaVu Sans Mono", "Liberation Mono", monospace;
 }
 
+/* A fine grain over the darkest background: white noise drawn by an SVG filter
+   and tiled. It lightens what's under it a little, so it goes over a slightly
+   darker color that, with the grain, averages out to --color-base. */
+:root {
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0.2 0 0 0 -0.07'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23n)'/%3E%3C/svg%3E");
+  --grain-under: #0e0f12;
+}
+
+/* The darkest background with its grain, for the large areas of the workspace.
+   Text boxes and logs stay flat, so the grain never sits behind text. */
+@utility bg-grain {
+  background-color: var(--grain-under);
+  background-image: var(--grain);
+  background-size: 200px 200px;
+}
+
 @layer base {
   html,
   body {
     height: 100%;
     overflow: hidden;
-    background: var(--color-base);
+    background: var(--grain-under) var(--grain) repeat;
+    background-size: 200px 200px;
     color: var(--color-fg);
     font-family: var(--font-sans);
     /* Every size in the app is relative to this one, so it all scales together */
