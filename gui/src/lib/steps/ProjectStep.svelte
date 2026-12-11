@@ -70,7 +70,7 @@
   <div class="grid content-start gap-3">
     <section class={SECTION}>
       <h2 class={HEADING}>Transcription</h2>
-      <Field label="Whisper model" field="model.path" hint="Bigger models are more accurate but slower. ✓ marks the ones installed.">
+      <Field label="Whisper model" field="model.path" hint="Larger models are more accurate but slower. ✓ marks the ones installed.">
         {#snippet children({ id, invalid, describedBy })}
           <!-- The path goes onto its own line when there isn't room for both -->
           <div class="flex flex-wrap items-center gap-1.5">
@@ -103,7 +103,7 @@
             {:else if ws.models.length > 0}
               <label class="flex items-center gap-1.5">
                 <input type="checkbox" class="accent-accent" bind:checked={showAllModels} />
-                Show all, including multilingual and quantized models
+                Show all models
               </label>
             {/if}
           </div>
