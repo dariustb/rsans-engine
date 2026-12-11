@@ -42,7 +42,7 @@ jobs:
         workspaces: gui/src-tauri
 
     # The Rust tests run the engine, and the app bundles it, so build it first.
-    # Configuring also copies the pronouncing dictionary to engine/data/.
+    # Configuring also copies the pronouncing dictionary to engine/cmudict/.
     - name: Build engine
       run: |
         cmake -S ${{github.workspace}}/engine -B ${{github.workspace}}/engine/build -DCMAKE_BUILD_TYPE=Release

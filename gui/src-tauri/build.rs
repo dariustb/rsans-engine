@@ -23,7 +23,7 @@ fn copy_engine() {
     } else if !sidecar.is_file() {
         panic!(
             "The RSANS engine isn't built: {} not found.\n\
-             Build it from the repository root with `cmake -S . -B build && cmake --build build`,\n\
+             Build it from the repository root with `cmake -S engine -B engine/build && cmake --build engine/build`,\n\
              or set RSANS_ENGINE to an rsans-engine binary.",
             source.display()
         );

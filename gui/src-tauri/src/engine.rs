@@ -358,7 +358,7 @@ mod tests {
     }
 
     fn cmudict() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../engine/data/cmudict.dict")
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../engine/cmudict/cmudict.dict")
     }
 
     #[test]

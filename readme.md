@@ -52,7 +52,7 @@ sudo apt-get install build-essential cmake git pkg-config clang-tidy libass-dev 
   ```sh
   sh engine/build/_deps/whisper-src/models/download-ggml-model.sh base.en
   ```
-- **The CMU Pronouncing Dictionary**, copied to `engine/data/cmudict.dict` by the build.
+- **The CMU Pronouncing Dictionary**, copied to `engine/cmudict/cmudict.dict` by the build.
 
 Linux and macOS are supported. Windows is not.
 
@@ -79,7 +79,7 @@ rsans-engine --ffmpeg /opt/ffmpeg/bin/ffmpeg   # with a specific ffmpeg binary
 
 #### Start screen
 It opens on a start screen with the RSANS title and four options:
-- **New project:** a blank project with default settings: 1080x1920 video on white, standard text sizes and six rhyme colors. When `rsans-engine` is started from the repository folder (or `engine/`), the bundled `engine/data/cmudict.dict` is filled in too.
+- **New project:** a blank project with default settings: 1080x1920 video on white, standard text sizes and six rhyme colors. When `rsans-engine` is started from the repository folder (or `engine/`), the bundled `engine/cmudict/cmudict.dict` is filled in too.
 - **Load project:** choose a project file (`.rsans`, or an older `.json` one) with the file browser. Its settings and any transcribed words are loaded; relative paths in it are read from the folder `rsans-engine` was started in, as on the command line.
 - **Credits:** the libraries RSANS is built on.
 - **Quit**
@@ -123,7 +123,7 @@ WHISPER_CPP_DIR=~/whisper.cpp rsans-engine
 or type the folder into **whisper.cpp** under Advanced settings on the Project tab, which is remembered (see below).
 
 #### Settings
-The FFmpeg path and whisper.cpp folder belong to your computer rather than a project, so they aren't saved in the project file, even though they're under Advanced settings on the Project tab. Changing one there saves it to `~/.config/rsans/settings.json` (or `$XDG_CONFIG_HOME/rsans/settings.json`), and it's used every time RSANS starts. Only the settings you change are saved. `--ffmpeg` and `WHISPER_CPP_DIR` still win for the run they're given in, and aren't saved unless you then change that setting in Advanced settings. The pronouncing dictionary in the same section is remembered there too, once it points to a real file: new projects start with it (instead of the bundled `engine/data/cmudict.dict`), and a loaded project that has none gets it filled in. It's also saved in each project, since the command line reads it from there. A missing or damaged settings file just means the defaults are used.
+The FFmpeg path and whisper.cpp folder belong to your computer rather than a project, so they aren't saved in the project file, even though they're under Advanced settings on the Project tab. Changing one there saves it to `~/.config/rsans/settings.json` (or `$XDG_CONFIG_HOME/rsans/settings.json`), and it's used every time RSANS starts. Only the settings you change are saved. `--ffmpeg` and `WHISPER_CPP_DIR` still win for the run they're given in, and aren't saved unless you then change that setting in Advanced settings. The pronouncing dictionary in the same section is remembered there too, once it points to a real file: new projects start with it (instead of the bundled `engine/cmudict/cmudict.dict`), and a loaded project that has none gets it filled in. It's also saved in each project, since the command line reads it from there. A missing or damaged settings file just means the defaults are used.
 
 #### Keys
 | Key | Action |
@@ -224,7 +224,7 @@ A project is a `.rsans` file containing JSON. The interactive UI saves projects 
         "fontSize": 48, "lineHeight": 60
     },
     "model": { "path": "models/ggml-base.en.bin" },
-    "cmudict": "engine/data/cmudict.dict",
+    "cmudict": "engine/cmudict/cmudict.dict",
     "colorSwatch": ["#FF8800", "#00AAFF", "#AA55FF"],
     "tokens": []
 }

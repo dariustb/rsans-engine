@@ -27,15 +27,14 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(ftxui)
 
-# The pronouncing dictionary goes in engine/data/, for development and the GUI
-set(DATA_DIR ${CMAKE_SOURCE_DIR}/data)
-file(MAKE_DIRECTORY ${DATA_DIR})
-
-# Copy CMUdict files to engine/data/ for dev work
+# Copy the pronouncing dictionary and its license to engine/cmudict/, where the
+# terminal UI and the GUI find it during development
+set(CMUDICT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/cmudict)
+file(MAKE_DIRECTORY ${CMUDICT_DIR})
 file(COPY ${cmudict_SOURCE_DIR}/cmudict.dict
-     DESTINATION ${DATA_DIR})
+     DESTINATION ${CMUDICT_DIR})
 file(COPY ${cmudict_SOURCE_DIR}/LICENSE
-     DESTINATION ${DATA_DIR})
+     DESTINATION ${CMUDICT_DIR})
 
 include(CTest)
 
