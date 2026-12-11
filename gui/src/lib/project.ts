@@ -193,6 +193,12 @@ export function validateForExport(p: ProjectFile): ValidationError[] {
   return errors;
 }
 
+// A comma, which the engine joins to the word before it. It isn't highlighted
+// with its rhyme group in the GUI.
+export function isComma(token: Token): boolean {
+  return token.text === ",";
+}
+
 // A rhyme group's color. Groups wrap around the swatch, as they do in the video.
 export function groupColor(swatch: string[], group: number): string {
   return swatch.length > 0 ? swatch[group % swatch.length] : "#888888";

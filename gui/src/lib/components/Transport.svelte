@@ -1,7 +1,7 @@
 <script lang="ts">
   import { flushSync } from "svelte";
   import { ws } from "#lib/workspace.svelte.ts";
-  import { formatTime, groupColor, textOn } from "#lib/project.ts";
+  import { formatTime, groupColor, isComma, textOn } from "#lib/project.ts";
   import Icon from "./Icon.svelte";
 
   const EMPTY_SECONDS = 60;
@@ -169,7 +169,7 @@
       <div class="absolute inset-x-0 bottom-0 top-5" onclick={seekFromPointer}>
         {#if ws.project}
           {#each ws.tokens as token, index (token.id)}
-            {@const color = token.rhymeIndex !== null ? groupColor(ws.project.colorSwatch, token.rhymeIndex) : null}
+            {@const color = token.rhymeIndex !== null && !isComma(token) ? groupColor(ws.project.colorSwatch, token.rhymeIndex) : null}
             <button
               tabindex="-1"
               title={token.anchored ? `${token.text} (start set by hand)` : token.text}

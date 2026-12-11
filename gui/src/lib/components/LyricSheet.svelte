@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ws } from "#lib/workspace.svelte.ts";
-  import { formatTime, groupColor, textOn, type Token } from "#lib/project.ts";
+  import { formatTime, groupColor, isComma, textOn, type Token } from "#lib/project.ts";
   import type { Snippet } from "svelte";
 
   // "lyrics" shows each word's rhyme color as an underline, for reading;
@@ -123,7 +123,7 @@
           {#each words as { token, index } (token.id)}
             {@const selected = ws.selectedWord === index}
             {@const sung = ws.isBeingSung(token)}
-            {@const color = token.rhymeIndex !== null && ws.project ? groupColor(ws.project.colorSwatch, token.rhymeIndex) : null}
+            {@const color = token.rhymeIndex !== null && !isComma(token) && ws.project ? groupColor(ws.project.colorSwatch, token.rhymeIndex) : null}
             <button
               data-word={index}
               style:scroll-margin-top="{barHeight + 8}px"

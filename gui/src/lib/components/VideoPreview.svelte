@@ -2,7 +2,7 @@
   import { invoke, isTauri } from "@tauri-apps/api/core";
   import { fonts, loadPreviewFont } from "#lib/fonts.svelte.ts";
   import { ws } from "#lib/workspace.svelte.ts";
-  import { DEFAULT_HEADER_BACKGROUND, groupColor, type Token } from "#lib/project.ts";
+  import { DEFAULT_HEADER_BACKGROUND, groupColor, isComma, type Token } from "#lib/project.ts";
 
   // Lays the frame out in video pixels and scales it to fit, using the same
   // positions as the engine's subtitles (rsans_ass.cpp). Text is measured by
@@ -276,7 +276,7 @@
 
   // In the video, a word's color comes on when it's sung and stays on
   function highlight(token: Token): string | undefined {
-    if (token.rhymeIndex === null || ws.playheadMs < token.startMs || !ws.project) {
+    if (token.rhymeIndex === null || isComma(token) || ws.playheadMs < token.startMs || !ws.project) {
       return undefined;
     }
     return groupColor(ws.project.colorSwatch, token.rhymeIndex);
