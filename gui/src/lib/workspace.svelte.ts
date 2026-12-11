@@ -733,6 +733,26 @@ class Workspace {
     }
   }
 
+  // Takes every word out of its rhyme group, asking first: there's no undo
+  clearRhymes() {
+    if (!this.hasRhymes || this.running) {
+      return;
+    }
+    const groups = this.groups.length;
+    this.confirm = {
+      title: "Remove all rhymes?",
+      body: `This takes every word out of its rhyme group, removing all ${groups} group${groups === 1 ? "" : "s"}, including any you've set by hand.`,
+      confirmLabel: "Remove all rhymes",
+      action: () => {
+        for (const token of this.tokens) {
+          token.rhymeIndex = null;
+        }
+        this.rhymesOutOfDate = false;
+        this.exported = false;
+      },
+    };
+  }
+
   newRhymeGroup(): number {
     return this.tokens.reduce((next, t) => Math.max(next, (t.rhymeIndex ?? -1) + 1), 0);
   }

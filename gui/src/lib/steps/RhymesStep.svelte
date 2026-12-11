@@ -15,6 +15,7 @@
       <button class="btn btn-primary" disabled={!ws.canRun("rhyme")} onclick={() => ws.start("rhyme")}>
         {ws.hasRhymes ? "Detect rhymes again" : "Detect rhymes"}
       </button>
+      <button class="btn" disabled={!ws.hasRhymes || ws.running} onclick={() => ws.clearRhymes()}>Remove all rhymes</button>
       {#if ws.rhymesOutOfDate}
         <p class="text-warn">Words have changed since rhymes were detected.</p>
       {:else if ws.hasRhymes}
