@@ -98,7 +98,8 @@
       {/if}
     </main>
 
-    <div class="w-64 shrink-0">
+    <!-- Grows with the window: 20% of it, from today's 16rem up to 24rem -->
+    <div class="w-[clamp(16rem,20vw,24rem)] shrink-0">
       <Inspector bind:textInput={wordInput} />
     </div>
 
