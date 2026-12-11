@@ -44,6 +44,14 @@
   }
 
   function onKeydown(event: KeyboardEvent) {
+    // Alt+Up/Down moves the word to the line above or below; with Shift, onto a new line
+    if (event.altKey && !event.ctrlKey && !event.metaKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      const up = event.key === "ArrowUp";
+      ws.moveWordLine(ws.selectedWord, event.shiftKey ? (up ? "new-above" : "new-below") : up ? "up" : "down");
+      moveTo(ws.selectedWord);
+      event.preventDefault();
+      return;
+    }
     if (event.ctrlKey || event.metaKey || event.altKey) {
       return;
     }
@@ -89,7 +97,7 @@
   <!-- The grain is pinned to the window, so this background lines up with the area's own -->
   <div bind:clientHeight={barHeight} class="sticky top-0 z-10 flex flex-col gap-3 bg-grain pt-3 pb-2">
     <p class="select-none text-[0.8846rem] text-faint">
-      Arrow keys move · Enter edits · A or B adds after or before · Delete removes · Space plays from the word
+      Arrow keys move · Alt+Up or Down moves to another line · Enter edits · A or B adds after or before · Delete removes · Space plays from the word
     </p>
     {@render toolbar?.()}
   </div>

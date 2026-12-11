@@ -110,6 +110,10 @@ type DownloadEvent =
 type SettingName = "ffmpegPath" | "whisperDir" | "cmudictPath";
 const SETTING_SAVE_DELAY_MS = 500;
 
+// Moving a word to another line. Lines are runs of words in time order, as the
+// engine reads them, so the words between it and the line break go with it.
+export type LineMove = "up" | "down" | "new-above" | "new-below";
+
 export interface ConfirmRequest {
   title: string;
   body: string;
@@ -832,6 +836,80 @@ class Workspace {
     this.selectedWord = index;
     this.wordsChanged();
     return index;
+  }
+
+  // The words of the line a word is on: from start up to, not including, end
+  private lineAround(index: number): { start: number; end: number } {
+    const tokens = this.tokens;
+    let start = index;
+    while (start > 0 && tokens[start - 1].lineIndex === tokens[index].lineIndex) {
+      start--;
+    }
+    let end = index + 1;
+    while (end < tokens.length && tokens[end].lineIndex === tokens[index].lineIndex) {
+      end++;
+    }
+    return { start, end };
+  }
+
+  // Whether a move would change anything: there's a line to move to, or words to leave behind
+  canMoveWordLine(index: number, move: LineMove): boolean {
+    if (this.running || !this.tokens[index]) {
+      return false;
+    }
+    const { start, end } = this.lineAround(index);
+    return {
+      up: start > 0,
+      down: end < this.tokens.length,
+      "new-above": index + 1 < end,
+      "new-below": index > start,
+    }[move];
+  }
+
+  // How many other words go with the word, keeping the lyrics in order
+  wordsMovedWith(index: number, move: LineMove): number {
+    if (!this.tokens[index]) {
+      return 0;
+    }
+    const { start, end } = this.lineAround(index);
+    return move === "up" || move === "new-above" ? index - start : end - index - 1;
+  }
+
+  moveWordLine(index: number, move: LineMove) {
+    if (!this.canMoveWordLine(index, move)) {
+      return;
+    }
+    const tokens = this.tokens;
+    // Where each line starts; a move shifts the breaks between them
+    const starts = new Set<number>([0]);
+    tokens.forEach((token, i) => {
+      if (i > 0 && token.lineIndex !== tokens[i - 1].lineIndex) {
+        starts.add(i);
+      }
+    });
+    const { start, end } = this.lineAround(index);
+    if (move === "up") {
+      starts.delete(start); // It and the words before it join the line above
+      if (index + 1 < end) {
+        starts.add(index + 1);
+      }
+    } else if (move === "down") {
+      starts.delete(end); // It and the words after it join the line below
+      starts.add(index);
+    } else if (move === "new-above") {
+      starts.add(index + 1);
+    } else {
+      starts.add(index);
+    }
+    // Numbered from 0 in order, which also tidies any gaps
+    let line = -1;
+    tokens.forEach((token, i) => {
+      if (starts.has(i)) {
+        line++;
+      }
+      token.lineIndex = line;
+    });
+    this.wordsChanged();
   }
 
   private wordsChanged() {

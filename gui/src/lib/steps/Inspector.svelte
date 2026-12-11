@@ -2,7 +2,7 @@
   import ChecksList from "#lib/components/ChecksList.svelte";
   import Icon from "#lib/components/Icon.svelte";
   import { formatTime, groupColor, textOn } from "#lib/project.ts";
-  import { ws } from "#lib/workspace.svelte.ts";
+  import { ws, type LineMove } from "#lib/workspace.svelte.ts";
 
   import { tick } from "svelte";
 
@@ -28,6 +28,21 @@
       return formatTime(token.endMs, true);
     }
     return `${token.endMs - token.startMs} ms`;
+  }
+
+  const LINE_MOVES: { move: LineMove; label: string; keys: string }[] = [
+    { move: "up", label: "Move up", keys: "Alt+Up" },
+    { move: "down", label: "Move down", keys: "Alt+Down" },
+    { move: "new-above", label: "New line above", keys: "Alt+Shift+Up" },
+    { move: "new-below", label: "New line below", keys: "Alt+Shift+Down" },
+  ];
+
+  // Says which words go with it, since the lyrics stay in order
+  function lineMoveTitle(move: LineMove, keys: string): string {
+    const others = ws.wordsMovedWith(ws.selectedWord, move);
+    const side = move === "up" || move === "new-above" ? "before" : "after";
+    const along = others === 0 ? "" : ` The ${others === 1 ? "word" : `${others} words`} ${side} it on this line go${others === 1 ? "es" : ""} too.`;
+    return `${keys}.${along}`;
   }
 
   function wordsOf(words: number[]): string {
@@ -133,6 +148,23 @@
             <button class="btn" disabled={ws.running} onclick={() => editNewWord(true)}>Add after</button>
           </div>
           <button class="btn mt-1.5 w-full" disabled={ws.running} onclick={() => ws.deleteWord(ws.selectedWord)}>Delete word</button>
+        </div>
+
+        <div>
+          <h3 class="mb-1 text-dim">Line</h3>
+          <div class="grid grid-cols-2 gap-1.5">
+            {#each LINE_MOVES as { move, label, keys } (move)}
+              <button
+                class="btn"
+                disabled={!ws.canMoveWordLine(ws.selectedWord, move)}
+                title={lineMoveTitle(move, keys)}
+                onclick={() => ws.moveWordLine(ws.selectedWord, move)}
+              >
+                {label}
+              </button>
+            {/each}
+          </div>
+          <p class="mt-1.5 text-[0.8846rem] text-faint">The lyrics stay in order, so words between it and the line break move with it.</p>
         </div>
       </div>
     {:else}

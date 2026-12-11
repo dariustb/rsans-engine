@@ -28,6 +28,8 @@
       title: "On a word (Lyrics and Rhymes)",
       keys: [
         ["Arrow keys", "Move between words"],
+        ["Alt+Up / Alt+Down", "Move the word to the line above / below"],
+        ["Alt+Shift+Up / Down", "Put the word on a new line above / below"],
         ["Enter", "Edit the word"],
         ["A / B", "Add a word after / before"],
         ["Delete", "Delete the word"],
