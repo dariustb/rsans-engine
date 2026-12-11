@@ -817,3 +817,21 @@ TEST(AssTest, AssConstructorSpacesLinesByLineHeightGivenOne) {
     EXPECT_NE(text.find(",LyricText,,0,0,0,,{\\pos(50,1255)"), std::string::npos);
     EXPECT_NE(text.find(",LyricHighlight_0,,0,0,0,,{\\pos(50,1255)"), std::string::npos);
 }
+
+TEST(AssTest, AssConstructorScalesFontSizesSoLibassDrawsThemAtTheProjectsSize) {
+    // Given: DejaVu Sans Mono's ascender to descender is 2384/2048 of its em
+    std::vector<Token> tokens = {
+        {1, "test", 0, 100, 0, std::nullopt}
+    };
+    const ProjectData data = createTestProjectData(tokens, {"#FF0000"});
+
+    // When
+    const Ass ass(data);
+    const std::string text = ass.text();
+
+    // Then: 48, 64 and 36 grow by that much
+    EXPECT_NE(text.find("Style: LyricText,DejaVu Sans Mono,55.875,"), std::string::npos);
+    EXPECT_NE(text.find("Style: LyricHighlight_0,DejaVu Sans Mono,55.875,"), std::string::npos);
+    EXPECT_NE(text.find("Style: HeaderTitle,DejaVu Sans Mono,74.5,"), std::string::npos);
+    EXPECT_NE(text.find("Style: HeaderArtist,DejaVu Sans Mono,41.9062,"), std::string::npos);
+}

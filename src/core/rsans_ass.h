@@ -39,6 +39,10 @@ class Ass {
     std::unique_ptr<ASS_Renderer, RendererDeleter> d_renderer_p;
 
     int d_lineHeight;  // From one line of lyrics to the next
+    // Font sizes are multiplied by these, so libass draws them at the project's
+    // size as the GUI does (see assFontSizeScale)
+    double d_lyricsSizeScale = 1.0;
+    double d_headerSizeScale = 1.0;
     double d_topMargin;
     int d_mediaBottom;  // Where the cover ends: the header sits on it and the lyrics start below
     double d_leftMargin;
@@ -109,7 +113,7 @@ struct Ass::LineInfo {
 struct Ass::Style {
     std::string name;
     std::string fontName;
-    int         fontSize;
+    double      fontSize;  // As libass sizes fonts: see assFontSizeScale
 
     std::string primaryColor   = "&H00000000";  // black
     std::string secondaryColor = "&H00000000";
@@ -137,8 +141,8 @@ struct Ass::Style {
     int encoding = 1;  // usually 1 (ANSI) or 0
 
     Style() = delete;
-    Style(const std::string styleName, const std::string fontName, const int fontSize, const Alignment alignment);
-    Style(const std::string styleName, const std::string fontName, const int fontSize, const Alignment alignment,
+    Style(const std::string styleName, const std::string fontName, const double fontSize, const Alignment alignment);
+    Style(const std::string styleName, const std::string fontName, const double fontSize, const Alignment alignment,
           const std::string& primaryColor, const BorderStyle borderStyle);
 
     std::string toAssLine() const;

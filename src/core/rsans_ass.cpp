@@ -3,6 +3,7 @@
 #include <rsans_ass.h>
 
 #include <rsans_data.h>
+#include <rsans_font_metrics.h>
 
 #include <ass/ass.h>
 
@@ -68,6 +69,8 @@ void getImageDimensions(const std::string& path, int& width, int& height) {
 Ass::Ass(const ProjectData& data)
     : d_data(data)
     , d_lineInfo_p(std::make_unique<LineInfo>(data.tokens))
+    , d_lyricsSizeScale(assFontSizeScale(data.layout.fontPath))
+    , d_headerSizeScale(assFontSizeScale(data.header.fontPath))
 {
     // Init libass stuff
     d_library_p.reset(ass_library_init());
@@ -233,19 +236,22 @@ void Ass::buildStyleInfo(std::ostringstream& ss) {
 
 void Ass::buildStyles(std::ostringstream& ss) {
     // Lyrics text style
-    ss << Style(StyleName::LyricText, d_data.layout.fontName, d_data.layout.fontSize, Alignment::TopLeft).toAssLine();
+    const double lyricsSize = d_data.layout.fontSize * d_lyricsSizeScale;
+    ss << Style(StyleName::LyricText, d_data.layout.fontName, lyricsSize, Alignment::TopLeft).toAssLine();
 
     // Header title & artist styles use the header font
-    ss << Style(StyleName::HeaderTitle, d_data.header.fontName, d_data.header.titleSize, Alignment::BottomCenter).toAssLine();
-    ss << Style(StyleName::HeaderArtist, d_data.header.fontName, d_data.header.artistSize, Alignment::TopCenter).toAssLine();
-    ss << Style(StyleName::HeaderBackground, d_data.header.fontName, d_data.header.artistSize,
+    const double titleSize = d_data.header.titleSize * d_headerSizeScale;
+    const double artistSize = d_data.header.artistSize * d_headerSizeScale;
+    ss << Style(StyleName::HeaderTitle, d_data.header.fontName, titleSize, Alignment::BottomCenter).toAssLine();
+    ss << Style(StyleName::HeaderArtist, d_data.header.fontName, artistSize, Alignment::TopCenter).toAssLine();
+    ss << Style(StyleName::HeaderBackground, d_data.header.fontName, artistSize,
     Alignment::TopLeft,
     Color(d_data.header.background.empty() ? DEFAULT_HEADER_BACKGROUND : d_data.header.background).ass(),
     BorderStyle::OpaqueBox).toAssLine();
 
     // Highlight styles
     for (int idx = 0; idx < d_data.colorSwatch.size(); idx++) {
-        ss << Style(getGroupNameFromValue(idx), d_data.layout.fontName, d_data.layout.fontSize,
+        ss << Style(getGroupNameFromValue(idx), d_data.layout.fontName, lyricsSize,
                     Alignment::TopLeft, d_data.colorSwatch.at(idx).ass(), BorderStyle::OpaqueBox).toAssLine();
     }
     ss << "\n";
@@ -314,14 +320,14 @@ void Ass::buildHighlights(std::ostringstream& ss) {
     }
 }
 
-Ass::Style::Style(const std::string styleName, const std::string fontName, const int fontSize, const Alignment alignment)
+Ass::Style::Style(const std::string styleName, const std::string fontName, const double fontSize, const Alignment alignment)
     : name(styleName)
     , fontName(fontName)
     , fontSize(fontSize)
     , alignment(alignment)
 {}
 
-Ass::Style::Style(const std::string styleName, const std::string fontName, const int fontSize, const Alignment alignment,
+Ass::Style::Style(const std::string styleName, const std::string fontName, const double fontSize, const Alignment alignment,
                   const std::string& primaryColor, const BorderStyle borderStyle) 
     : name(styleName)
     , fontName(fontName)
