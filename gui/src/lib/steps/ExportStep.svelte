@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import Icon from "#lib/components/Icon.svelte";
   import RunPanel from "#lib/components/RunPanel.svelte";
   import { formatTime, type ProjectFile } from "#lib/project.ts";
   import { ws } from "#lib/workspace.svelte.ts";
@@ -45,6 +46,21 @@
     <button class="btn" disabled={!ws.canRun("full")} onclick={() => ws.start("full")}>Full run</button>
   </div>
   <p class="-mt-1 text-[0.8846rem] text-faint">Full run transcribes, detects rhymes and exports in one go, replacing any corrections.</p>
+
+  {#if ws.exported && ws.engineConnected && ws.exportedPath}
+    <section class="flex items-center gap-3 rounded border border-ok/50 bg-ok/10 px-3 py-3" role="status" aria-label="Export finished">
+      <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-ok text-black">
+        <Icon name="check" size={18} />
+      </span>
+      <div class="min-w-0 flex-1">
+        <p class="font-semibold">Export finished</p>
+        <p class="truncate font-mono text-[0.8846rem] text-dim" title={ws.exportedPath}>{ws.exportedPath}</p>
+      </div>
+      <button class="btn btn-primary shrink-0" onclick={() => ws.openExportedVideo()}>
+        <Icon name="play" size={12} /> Watch video
+      </button>
+    </section>
+  {/if}
 
   <RunPanel kinds={["export", "full"]} />
 

@@ -185,6 +185,7 @@ class Workspace {
   private engineRun: EngineRun | null = null;
   exportPath = $state("");
   exported = $state(false);
+  exportedPath = $state(""); // The video the last export wrote, whatever the path is changed to since
 
   // Settings of this computer rather than the project
   // Settings of this computer, shared with the terminal UI through
@@ -645,11 +646,24 @@ class Workspace {
         this.exported = false;
       } else {
         this.exported = true;
+        this.exportedPath = output ?? "";
       }
     }
 
     if (this.run) {
       this.run.status = "done";
+    }
+  }
+
+  // Plays the exported video in the system's default player
+  async openExportedVideo() {
+    if (!isTauri() || !this.exportedPath) {
+      return;
+    }
+    try {
+      await invoke("open_video", { path: this.exportedPath });
+    } catch (error) {
+      this.notify(errorText(error));
     }
   }
 

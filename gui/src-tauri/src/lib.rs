@@ -98,6 +98,40 @@ fn read_font(path: String) -> Result<Response, String> {
     std::fs::read(&path).map(Response::new).map_err(|error| error.to_string())
 }
 
+/// The program that opens a file with the system's default application for it.
+/// Each takes the path as one argument, so no shell reads it.
+#[cfg(target_os = "linux")]
+const OPENER: &str = "xdg-open";
+#[cfg(target_os = "macos")]
+const OPENER: &str = "open";
+#[cfg(target_os = "windows")]
+const OPENER: &str = "explorer";
+
+/// Checks the file is an exported video that's still there.
+fn video_to_open(path: &str) -> Result<&Path, String> {
+    if !has_extension(path, &["mp4"]) {
+        return Err("Not an MP4 video".to_owned());
+    }
+    let video = Path::new(path);
+    if !video.is_file() {
+        return Err(format!("{path} isn't there any more"));
+    }
+    Ok(video)
+}
+
+/// Plays an exported video in the system's default video player.
+#[tauri::command(async)]
+fn open_video(path: String) -> Result<(), String> {
+    let video = video_to_open(&path)?;
+    let mut opener = std::process::Command::new(OPENER)
+        .arg(video)
+        .spawn()
+        .map_err(|error| format!("Couldn't open the video with {OPENER}: {error}"))?;
+    // The opener hands the file on and exits; wait for it so it doesn't linger
+    std::thread::spawn(move || opener.wait());
+    Ok(())
+}
+
 /// The audio types the engine reads (AAC/M4A isn't one of them).
 const AUDIO_TYPES: [&str; 7] = ["wav", "flac", "ogg", "opus", "mp3", "aif", "aiff"];
 
@@ -190,6 +224,7 @@ pub fn run() {
             read_cover,
             read_font,
             read_audio,
+            open_video,
             engine::engine_run,
             engine::engine_control,
             project::open_project,
@@ -231,6 +266,19 @@ mod tests {
         let bytes = cover_bytes(path.to_str().unwrap()).unwrap();
 
         assert_eq!(image::guess_format(&bytes).unwrap(), image::ImageFormat::Png);
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn only_existing_mp4_files_are_opened_as_videos() {
+        let folder = temp_folder("video");
+        let video = folder.join("song.MP4");
+        fs::write(&video, b"x").unwrap();
+
+        assert!(video_to_open(video.to_str().unwrap()).is_ok());
+        assert!(video_to_open("/etc/passwd").unwrap_err().contains("Not an MP4"));
+        let missing = folder.join("gone.mp4");
+        assert!(video_to_open(missing.to_str().unwrap()).unwrap_err().contains("isn't there"));
         fs::remove_dir_all(&folder).unwrap();
     }
 
