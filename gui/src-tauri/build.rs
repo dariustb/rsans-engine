@@ -8,7 +8,7 @@ fn copy_engine() {
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
     let source = std::env::var_os("RSANS_ENGINE")
         .map(PathBuf::from)
-        .unwrap_or_else(|| manifest.join("../../build/src/rsans"));
+        .unwrap_or_else(|| manifest.join("../../build/engine/rsans"));
     println!("cargo:rerun-if-changed={}", source.display());
 
     let target = std::env::var("TARGET").unwrap();

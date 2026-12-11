@@ -39,7 +39,7 @@ file(COPY ${cmudict_SOURCE_DIR}/LICENSE
 
 include(CTest)
 
-add_subdirectory(src)
+add_subdirectory(engine)
 add_subdirectory(tests)
 
 # Run clang-tidy on project targets only (not on fetched dependencies)

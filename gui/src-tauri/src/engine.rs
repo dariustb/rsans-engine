@@ -313,7 +313,7 @@ mod tests {
 
     /// The engine CMake builds, which build.rs also bundles
     fn engine() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../build/src/rsans")
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../build/engine/rsans")
     }
 
     fn project(cmudict: &Path, words: &[&str]) -> Value {
