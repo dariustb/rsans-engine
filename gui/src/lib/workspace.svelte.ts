@@ -11,7 +11,6 @@ import {
   defaultProject,
   validateForAnalyze,
   validateForExport,
-  validateForFull,
   validateForRhyme,
   type EngineStep,
   type ProjectFile,
@@ -42,13 +41,12 @@ export const STEPS = [
 export type StepId = (typeof STEPS)[number]["id"];
 export type StepState = "todo" | "done" | "attention" | "running";
 
-export type RunKind = "analyze" | "rhyme" | "export" | "full";
+export type RunKind = EngineStep;
 
 const RUN_LABELS: Record<RunKind, string> = {
   analyze: "Transcribe",
   rhyme: "Detect rhymes",
   export: "Export",
-  full: "Full run",
 };
 
 export interface RunState {
@@ -218,7 +216,6 @@ class Workspace {
   analyzeErrors = $derived(this.project ? validateForAnalyze(this.project) : []);
   rhymeErrors = $derived(this.project ? validateForRhyme(this.project) : []);
   exportErrors = $derived(this.project ? validateForExport(this.project) : []);
-  fullErrors = $derived(this.project ? validateForFull(this.project) : []);
 
   // The song's length: measured by the engine or the player if known, otherwise as far as the words go
   durationMs = $derived.by(() => {
@@ -285,7 +282,7 @@ class Workspace {
   // Problems with one setting, from any step's checks
   errorsFor(field: string): string[] {
     const messages = new Set<string>();
-    for (const list of [this.analyzeErrors, this.rhymeErrors, this.exportErrors, this.fullErrors]) {
+    for (const list of [this.analyzeErrors, this.rhymeErrors, this.exportErrors]) {
       for (const error of list) {
         if (error.field === field) {
           messages.add(error.message);
@@ -538,8 +535,6 @@ class Workspace {
         return this.rhymeErrors.length === 0;
       case "export":
         return this.exportErrors.length === 0 && this.exportPath.trim() !== "";
-      case "full":
-        return this.fullErrors.length === 0 && this.exportPath.trim() !== "";
     }
   }
 
@@ -549,7 +544,6 @@ class Workspace {
       analyze: this.analyzeErrors,
       rhyme: this.rhymeErrors,
       export: this.exportErrors,
-      full: this.fullErrors,
     }[kind];
     return errors;
   }
@@ -585,11 +579,11 @@ class Workspace {
     if (!this.canRun(kind)) {
       return;
     }
-    if ((kind === "analyze" || kind === "full") && this.tokens.length > 0) {
+    if (kind === "analyze" && this.tokens.length > 0) {
       this.confirm = {
         title: "Replace the words?",
         body: "Transcribing again replaces the words, along with any corrections and rhyme groups you've made.",
-        confirmLabel: kind === "full" ? "Start full run" : "Transcribe again",
+        confirmLabel: "Transcribe again",
         action: () => void this.execute(kind),
       };
       return;
@@ -599,7 +593,7 @@ class Workspace {
 
   private async execute(kind: RunKind) {
     this.stopPlayback();
-    const plan: EngineStep[] = kind === "full" ? ["analyze", "rhyme", "export"] : [kind];
+    const plan: EngineStep[] = [kind];
     const run: RunState = {
       kind,
       label: RUN_LABELS[kind],

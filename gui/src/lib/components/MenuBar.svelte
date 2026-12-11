@@ -16,13 +16,13 @@
   const noProject = $derived(!ws.project);
 
   // A menu entry for a step, which takes you to where it runs
-  function runItem(label: string, kind: "analyze" | "rhyme" | "export" | "full", step: "transcribe" | "rhymes" | "export"): Item {
+  function runItem(label: string, kind: "analyze" | "rhyme" | "export", step: "transcribe" | "rhymes" | "export"): Item {
     return {
       label,
       disabled: noProject || ws.running,
       action: () => {
         ws.goToStep(step);
-        if (kind === "export" || kind === "full") {
+        if (kind === "export") {
           ws.exportPath ||= ws.suggestedExportPath();
         }
         ws.start(kind);
@@ -51,8 +51,6 @@
         runItem("Transcribe", "analyze", "transcribe"),
         runItem("Detect Rhymes", "rhyme", "rhymes"),
         runItem("Export Video", "export", "export"),
-        {},
-        runItem("Full Run", "full", "export"),
         {},
         { label: "Cancel Running Step", disabled: !ws.running, action: () => ws.cancelRun() },
       ],

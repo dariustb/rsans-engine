@@ -43,9 +43,7 @@
 
   <div class="flex gap-2">
     <button class="btn btn-primary" disabled={!ws.canRun("export")} onclick={() => ws.start("export")}>Export video</button>
-    <button class="btn" disabled={!ws.canRun("full")} onclick={() => ws.start("full")}>Full run</button>
   </div>
-  <p class="-mt-1 text-[0.8846rem] text-faint">Full run transcribes, detects rhymes and exports in one go, replacing any corrections.</p>
 
   {#if ws.exported && ws.engineConnected && ws.exportedPath}
     <section class="flex items-center gap-3 rounded border border-ok/50 bg-ok/10 px-3 py-3" role="status" aria-label="Export finished">
@@ -62,7 +60,7 @@
     </section>
   {/if}
 
-  <RunPanel kinds={["export", "full"]} />
+  <RunPanel kinds={["export"]} />
 
   {#if ws.run?.status === "done" && ws.exported && !ws.engineConnected}
     <p class="text-warn">This run was simulated, so no video was written.</p>

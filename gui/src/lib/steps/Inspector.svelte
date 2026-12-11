@@ -97,10 +97,7 @@
     {:else if ws.step === "transcribe"}
       <ChecksList title="Transcribe" errors={ws.analyzeErrors} />
     {:else if ws.step === "export"}
-      <div class="flex flex-col gap-4">
-        <ChecksList title="Export video" errors={ws.exportErrors} />
-        <ChecksList title="Full run" errors={ws.fullErrors} />
-      </div>
+      <ChecksList title="Export video" errors={ws.exportErrors} />
     {:else if !token}
       <p class="text-faint">No words yet.</p>
     {:else if ws.step === "lyrics"}
