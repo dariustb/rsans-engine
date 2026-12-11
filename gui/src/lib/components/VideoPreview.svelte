@@ -1,6 +1,6 @@
 <script lang="ts">
   import { invoke, isTauri } from "@tauri-apps/api/core";
-  import { loadPreviewFont } from "#lib/fonts.svelte.ts";
+  import { fonts, loadPreviewFont } from "#lib/fonts.svelte.ts";
   import { ws } from "#lib/workspace.svelte.ts";
   import { DEFAULT_HEADER_BACKGROUND, groupColor, isComma, type Token } from "#lib/project.ts";
 
@@ -10,7 +10,7 @@
   const LEFT_MARGIN = 50;
   const LYRICS_GAP = 75;
   const HEADER_PADDING = 100;
-  const FONT_HEIGHT = 1.17; // Line height of a typical font, relative to its size
+  const FONT_HEIGHT = 1.17; // Line height of a typical font, relative to its size, until the font's own is read
 
   let boxWidth = $state(0);
   let boxHeight = $state(0);
@@ -114,9 +114,14 @@
   });
   // The project's line height, in video pixels, as the engine spaces lines. Only a
   // project without one falls back to the font's own height.
-  const lineHeight = $derived(layout && layout.lineHeight > 0 ? layout.lineHeight : (layout?.fontSize ?? 48) * FONT_HEIGHT);
-  const titleHeight = $derived((header?.titleSize ?? 64) * FONT_HEIGHT);
-  const headerHeight = $derived(titleHeight + (header?.artistSize ?? 36) * FONT_HEIGHT);
+  // How tall a line of each font is, relative to its size, as the video draws it
+  const headerLineScale = $derived((header && fonts.find(header.fontPath, header.fontName)?.lineScale) || FONT_HEIGHT);
+  const lyricsLineScale = $derived((layout && fonts.find(layout.fontPath, layout.fontName)?.lineScale) || FONT_HEIGHT);
+  const lineHeight = $derived(layout && layout.lineHeight > 0 ? layout.lineHeight : (layout?.fontSize ?? 48) * lyricsLineScale);
+  // The header's lines are as tall as the video's: the box spans them both, and
+  // the title sits on the border with the artist below it
+  const titleHeight = $derived((header?.titleSize ?? 64) * headerLineScale);
+  const headerHeight = $derived(titleHeight + (header?.artistSize ?? 36) * headerLineScale);
 
   // The header box: fitted to its text with padding either side, or as wide as
   // chosen, and never narrower than the text. It stays centered.
@@ -327,8 +332,8 @@
             >
               <!-- Measured, for the width that fits the text -->
               <div class="inline-block" bind:clientWidth={headerTextWidth}>
-                <div style:font-size="{header?.titleSize}px" style:line-height={FONT_HEIGHT}>{header?.title || "Title"}</div>
-                <div style:font-size="{header?.artistSize}px" style:line-height={FONT_HEIGHT}>{header?.artist || "Artist"}</div>
+                <div style:font-size="{header?.titleSize}px" style:line-height={headerLineScale}>{header?.title || "Title"}</div>
+                <div style:font-size="{header?.artistSize}px" style:line-height={headerLineScale}>{header?.artist || "Artist"}</div>
               </div>
             </div>
 

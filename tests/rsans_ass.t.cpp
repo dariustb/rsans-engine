@@ -836,3 +836,24 @@ TEST(AssTest, AssConstructorScalesFontSizesSoLibassDrawsThemAtTheProjectsSize) {
     EXPECT_NE(text.find("Style: HeaderTitle,DejaVu Sans Mono,74.5,"), std::string::npos);
     EXPECT_NE(text.find("Style: HeaderArtist,DejaVu Sans Mono,41.9062,"), std::string::npos);
 }
+
+TEST(AssTest, AssConstructorSizesHeaderBoxByTheFontsLineHeights) {
+    // Given: DejaVu Sans Mono's lines are 2384/2048 of its size, and the square
+    // cover ends at 1080
+    std::vector<Token> tokens = {
+        {1, "test", 0, 100, 0, std::nullopt}
+    };
+    const ProjectData data = createTestProjectData(tokens);
+
+    // When
+    const Ass ass(data);
+    const std::string text = ass.text();
+
+    // Then: the title's line (64 → 75) ends on the border and the artist's
+    // (36 → 42) begins there, so the box is 117 tall from 1005
+    const std::size_t box = text.find(",HeaderBackground,");
+    ASSERT_NE(box, std::string::npos);
+    const std::string line = text.substr(box, text.find('\n', box) - box);
+    EXPECT_NE(line.find(",1005)"), std::string::npos) << line;
+    EXPECT_NE(line.find(" 117 0 117"), std::string::npos) << line;
+}

@@ -7,6 +7,7 @@ export type FontFace = {
   family: string;
   style: string;
   path: string;
+  lineScale: number; // How tall a line is, relative to the font size, as the video draws it
 };
 
 export type FontFamily = { family: string; faces: FontFace[] };

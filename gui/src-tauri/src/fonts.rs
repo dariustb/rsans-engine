@@ -19,6 +19,9 @@ pub struct FontFace {
     pub family: String,
     pub style: String,
     pub path: String,
+    /// How tall a line of this face is, relative to its font size, as libass
+    /// draws it (and as the engine scales sizes: rsans_font_metrics.cpp)
+    pub line_scale: f64,
     #[serde(skip)]
     rank: u32,
 }
@@ -58,6 +61,31 @@ fn name_text(face: &Face, id: u16) -> Option<String> {
     fallback
 }
 
+/// The face's ascender to descender over its em, read as libass reads them:
+/// the OS/2 Windows metrics when set, else hhea, else OS/2 typographic. The same
+/// as the engine's assFontSizeScale.
+fn line_scale(face: &Face) -> f64 {
+    let units_per_em = f64::from(face.units_per_em());
+    if units_per_em == 0.0 {
+        return 1.0;
+    }
+    let hhea = face.tables().hhea;
+    let (mut ascender, mut descender) = (i32::from(hhea.ascender), i32::from(hhea.descender));
+    let os2 = face.tables().os2;
+    if let Some(os2) = os2 {
+        let (win_ascent, win_descent) = (i32::from(os2.windows_ascender()), -i32::from(os2.windows_descender()));
+        if win_ascent + win_descent != 0 {
+            (ascender, descender) = (win_ascent, -win_descent);
+        }
+    }
+    if ascender - descender == 0
+        && let Some(os2) = os2
+    {
+        (ascender, descender) = (i32::from(os2.typographic_ascender()), i32::from(os2.typographic_descender()));
+    }
+    if ascender - descender <= 0 { 1.0 } else { f64::from(ascender - descender) / units_per_em }
+}
+
 fn read_face(data: &[u8], index: u32, path: &str) -> Option<FontFace> {
     let face = Face::parse(data, index).ok()?;
     let tables = face.tables();
@@ -73,6 +101,7 @@ fn read_face(data: &[u8], index: u32, path: &str) -> Option<FontFace> {
             .unwrap_or_else(|| "Regular".to_owned()),
         name,
         path: path.to_owned(),
+        line_scale: line_scale(&face),
         rank: rank(face.weight().to_number(), face.is_italic() || face.is_oblique(), face.width()),
     })
 }
@@ -218,6 +247,8 @@ mod tests {
         let Ok(faces) = faces_in_file(&format!("{DEJAVU}/DejaVuSans.ttf")) else { return };
 
         assert_eq!(faces[0].name, "DejaVu Sans");
+        // (1901 + 483) / 2048, as the engine's font metrics test reads it
+        assert_eq!(faces[0].line_scale, 2384.0 / 2048.0);
     }
 
     #[test]

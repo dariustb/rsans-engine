@@ -10,6 +10,7 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 
+#include <cmath>
 #include <fstream>
 #include <memory>
 #include <sstream>
@@ -203,10 +204,12 @@ int Ass::renderAssWidth(const std::string& text, const std::string& styleName  =
     return maxX;
 }
 
-int Ass::getStringWidth(const std::string& text) {
+// How far the text advances, as a browser measures it: to where the next letter
+// would start, not just to its last letter's ink
+int Ass::getStringWidth(const std::string& text, const std::string& styleName = StyleName::LyricText) {
     const std::string sentinel = "|";  // Trailing spaces get removed in libass render
-    const int combined = renderAssWidth(text + sentinel);
-    const int sentinelWidth = renderAssWidth(sentinel);
+    const int combined = renderAssWidth(text + sentinel, styleName);
+    const int sentinelWidth = renderAssWidth(sentinel, styleName);
     return combined - sentinelWidth;
 }
 
@@ -263,10 +266,13 @@ void Ass::buildEventInfo(std::ostringstream& ss) {
 }
 
 void Ass::buildHeaderLabel(std::ostringstream& ss) {
-    const int titleWidth   = renderAssWidth(d_data.header.title, StyleName::HeaderTitle);
-    const int artistWidth  = renderAssWidth(d_data.header.artist, StyleName::HeaderArtist);
-    const int titleHeight  = renderAssHeight(StyleName::HeaderTitle);
-    const int artistHeight = renderAssHeight(StyleName::HeaderArtist);
+    // As the preview lays them out: the text's advance width, and each line as
+    // tall as libass makes it, which is its (scaled) font size. The title's line
+    // ends on the border and the artist's begins there.
+    const int titleWidth   = getStringWidth(d_data.header.title, StyleName::HeaderTitle);
+    const int artistWidth  = getStringWidth(d_data.header.artist, StyleName::HeaderArtist);
+    const int titleHeight  = static_cast<int>(std::lround(d_data.header.titleSize * d_headerSizeScale));
+    const int artistHeight = static_cast<int>(std::lround(d_data.header.artistSize * d_headerSizeScale));
     
     const int audioLengthMs = d_data.audio.length * 1000;
     const int centerOfVideoX = d_data.video.width / 2;
