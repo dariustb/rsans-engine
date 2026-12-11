@@ -47,6 +47,24 @@ class Ass {
     int d_mediaBottom;  // Where the cover ends: the header sits on it and the lyrics start below
     double d_leftMargin;
 
+    // Scrolling, when there are more lines than fit between d_topMargin and the
+    // bottom margin: from each step's start, the lyrics are moved up by its
+    // offset in lines, sliding there over SCROLL_MS. One step at 0 (offset 0)
+    // means they all fit and don't scroll.
+    struct ScrollStep {
+        int64_t startMs;
+        int offset;
+    };
+    std::vector<ScrollStep> d_scroll;
+    int d_visibleLines = 0;
+    bool d_linesOverflow = false;  // More lines than fit: they're cut off at the bottom margin
+
+    void planScroll();
+    // Writes a line of lyrics, or a highlight on one, shown from start to end on
+    // the given line (its position among the lyrics), following the scrolling
+    void addLyricEvents(std::ostringstream& ss, const std::string& styleName, int layer, int64_t start,
+                        int64_t end, const std::string& text, int x, std::size_t line);
+
     std::ostringstream d_ss;
     
     int renderAssHeight(const std::string& styleName);
@@ -103,6 +121,8 @@ enum Ass::TextWrap : int {
 struct Ass::LineInfo {
     std::vector<std::string> lines;
     std::vector<size_t> tokenCharPositions;  // char position of each token within its line, parallel to tokens
+    std::vector<size_t> tokenLines;          // which of lines each token is on, parallel to tokens
+    std::vector<int> lineStartMs;            // when each line's first word starts, parallel to lines
     int minLineIdx;
     int maxLineIdx;
 
@@ -171,6 +191,13 @@ struct Ass::Dialogue {
     // Box-drawing Overrides
     int rectangleWidth  = 0;
     int rectangleHeight = 0;
+
+    // Scrolling: slides from posX/posY to moveToX/moveToY between moveStart and
+    // moveEnd (ms from the event's start), and shows only inside the clip
+    bool moves = false;
+    int moveToX = 0, moveToY = 0, moveStart = 0, moveEnd = 0;
+    bool clipped = false;
+    int clipX1 = 0, clipY1 = 0, clipX2 = 0, clipY2 = 0;
 
     Dialogue() = delete;
     Dialogue(const std::string& styleName, const int layer, const int64_t startTime, const int64_t endTime,

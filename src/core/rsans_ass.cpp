@@ -10,6 +10,7 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <memory>
@@ -21,6 +22,8 @@
 namespace {
 
 constexpr int VIDEO_START_TIME = 0;
+constexpr int LYRICS_BOTTOM_MARGIN = 75;  // Below the lowest line that scrolling shows
+constexpr int SCROLL_MS = 300;            // How long the lyrics take to slide up a line
 
 namespace StyleName {
     std::string LyricText = "LyricText";
@@ -115,6 +118,7 @@ Ass::Ass(const ProjectData& data)
         ? d_data.header.mediaHeight
         : static_cast<int>(mediaHeight * static_cast<double>(d_data.video.width) / mediaWidth);
     d_topMargin  = 75.0 + d_mediaBottom;
+    planScroll();
 
     // Set up ASS file stuff
     buildScriptInfo(d_ss);
@@ -290,14 +294,91 @@ void Ass::buildHeaderLabel(std::ostringstream& ss) {
     ss << Dialogue(StyleName::HeaderBackground, Layer::HeaderBackground, VIDEO_START_TIME, audioLengthMs, headerLeftX, headerTopY, headerWidth, headerHeight).toAssLine();
 }
 
+// When the lyrics have more lines than fit, the line being sung is kept about a
+// third of the way down, until the last line reaches the bottom
+void Ass::planScroll() {
+    d_scroll = {{0, 0}};
+    const int total = static_cast<int>(d_lineInfo_p->lines.size());
+    const double bottom = d_data.video.height - LYRICS_BOTTOM_MARGIN;
+    d_visibleLines = std::max(1, static_cast<int>(std::floor((bottom - d_topMargin) / d_lineHeight)));
+    d_linesOverflow = total > d_visibleLines;
+    if (!d_linesOverflow) {
+        return;
+    }
+    const int focusRow = d_visibleLines / 3;
+    const int maxOffset = total - d_visibleLines;
+    for (int line = 1; line < total; ++line) {
+        const int offset = std::clamp(line - focusRow, 0, maxOffset);
+        if (offset == d_scroll.back().offset) {
+            continue;
+        }
+        const int64_t startMs = std::max<int64_t>(d_lineInfo_p->lineStartMs.at(line), d_scroll.back().startMs);
+        if (startMs == 0) {
+            continue;  // Lines not timed yet, or sung from the very start, don't scroll the opening view
+        }
+        if (startMs == d_scroll.back().startMs && d_scroll.size() > 1) {
+            d_scroll.back().offset = offset;  // Lines starting together scroll as one step
+        } else {
+            d_scroll.push_back({startMs, offset});
+        }
+    }
+}
+
+void Ass::addLyricEvents(std::ostringstream& ss, const std::string& styleName, int layer, int64_t start,
+                         int64_t end, const std::string& text, int x, std::size_t line) {
+    const auto yAt = [&](int offset) {
+        return static_cast<int>(std::lround(d_topMargin + (static_cast<int>(line) - offset) * d_lineHeight));
+    };
+    if (!d_linesOverflow) {
+        ss << Dialogue(styleName, layer, start, end, text, x, yAt(0)).toAssLine();
+        return;
+    }
+
+    const int64_t songEnd = static_cast<int64_t>(d_data.audio.length * 1000);
+    const auto shown = [&](int offset) {
+        const int row = static_cast<int>(line) - offset;
+        return row >= -1 && row <= d_visibleLines;
+    };
+    for (std::size_t i = 0; i < d_scroll.size(); ++i) {
+        const int64_t stepStart = d_scroll[i].startMs;
+        const int64_t stepEnd = i + 1 < d_scroll.size() ? d_scroll[i + 1].startMs : songEnd;
+        const int64_t from = std::max(start, stepStart);
+        const int64_t to = std::min(end, stepEnd);
+        const int offset = d_scroll[i].offset;
+        const int previous = i > 0 ? d_scroll[i - 1].offset : offset;
+        if (from >= to || (!shown(offset) && !shown(previous))) {
+            continue;
+        }
+
+        Dialogue dialogue(styleName, layer, from, to, text, x, yAt(offset));
+        // Sliding into place, if this step's slide is still going when it appears
+        const int64_t slideEnd = stepStart + std::min<int64_t>(SCROLL_MS, stepEnd - stepStart);
+        if (previous != offset && from < slideEnd) {
+            const double progress = static_cast<double>(from - stepStart) / (slideEnd - stepStart);
+            dialogue.posY = static_cast<int>(std::lround(yAt(previous) + (yAt(offset) - yAt(previous)) * progress));
+            dialogue.moves = true;
+            dialogue.moveToX = x;
+            dialogue.moveToY = yAt(offset);
+            dialogue.moveStart = 0;
+            dialogue.moveEnd = static_cast<int>(slideEnd - from);
+        }
+        dialogue.clipped = true;
+        dialogue.clipX1 = 0;
+        dialogue.clipY1 = static_cast<int>(std::lround(d_topMargin));
+        dialogue.clipX2 = d_data.video.width;
+        dialogue.clipY2 = static_cast<int>(std::lround(d_topMargin + d_visibleLines * d_lineHeight));
+        ss << dialogue.toAssLine();
+    }
+}
+
 void Ass::buildEvents(std::ostringstream& ss) {
     const int audioLengthMs = d_data.audio.length * 1000;
 
     // Build base text as separate dialogues per line with explicit positioning
-    for (int idx = 0; idx < d_lineInfo_p->lines.size(); ++idx) {
-        const double lineY = d_topMargin + idx * d_lineHeight;
+    for (std::size_t idx = 0; idx < d_lineInfo_p->lines.size(); ++idx) {
         const std::string& lineText = d_lineInfo_p->lines.at(idx);
-        ss << Dialogue(StyleName::LyricText, Layer::LyricText, VIDEO_START_TIME, audioLengthMs, lineText, lineLeftX(lineText), lineY).toAssLine();
+        addLyricEvents(ss, StyleName::LyricText, Layer::LyricText, VIDEO_START_TIME, audioLengthMs, lineText,
+                       static_cast<int>(lineLeftX(lineText)), idx);
     }
 }
 
@@ -312,17 +393,16 @@ void Ass::buildHighlights(std::ostringstream& ss) {
 
         const int colorIndex = token.rhymeIndex.value() % d_data.colorSwatch.size();
         const std::string groupName = getGroupNameFromValue(colorIndex);
-        const std::string& lineText = d_lineInfo_p->lines.at(token.lineIndex - d_lineInfo_p->minLineIdx);
+        // Its position among the lines, which can differ from its line number
+        const std::size_t line = d_lineInfo_p->tokenLines.at(idx);
+        const std::string& lineText = d_lineInfo_p->lines.at(line);
         const size_t tokenCharPos = d_lineInfo_p->tokenCharPositions.at(idx);
 
         const std::string textBeforeToken = lineText.substr(0, tokenCharPos);
         const double tokenX = lineLeftX(lineText) + getStringWidth(textBeforeToken);
-        const double lineY = d_topMargin + (token.lineIndex - d_lineInfo_p->minLineIdx) * d_lineHeight;
 
-        const std::string highlightColor = d_data.colorSwatch.at(colorIndex).ass();
-        const int borderSize = 1;
-
-        ss << Dialogue(groupName, Layer::LyricHighlight, token.startMs, audioLengthMs, token.text, tokenX, lineY).toAssLine();
+        addLyricEvents(ss, groupName, Layer::LyricHighlight, token.startMs, audioLengthMs, token.text,
+                       static_cast<int>(tokenX), line);
     }
 }
 
@@ -393,8 +473,16 @@ std::string Ass::Dialogue::toAssLine() const {
         << effect << ',';
 
     // Overrides tag
-    oss << "{"
-        << "\\pos(" << posX << ',' << posY << ")";
+    oss << "{";
+    if (moves) {
+        oss << "\\move(" << posX << ',' << posY << ',' << moveToX << ',' << moveToY << ','
+            << moveStart << ',' << moveEnd << ")";
+    } else {
+        oss << "\\pos(" << posX << ',' << posY << ")";
+    }
+    if (clipped) {
+        oss << "\\clip(" << clipX1 << ',' << clipY1 << ',' << clipX2 << ',' << clipY2 << ")";
+    }
     if (rectangleWidth && rectangleHeight) {
         oss << "\\an7\\bord0\\shad0\\p1}m "
             << "0 0 l "
@@ -417,6 +505,7 @@ Ass::LineInfo::LineInfo(const std::vector<Token>& tokens) {
 
     std::string tokenLineStr;
     int lastLineIdx = -1;
+    bool started = false;
 
     for (const Token& token : tokens) {
         if (minLineIdx == -1 || token.lineIndex < minLineIdx) {
@@ -427,12 +516,14 @@ Ass::LineInfo::LineInfo(const std::vector<Token>& tokens) {
         }
 
         size_t charPos;
-        if (token.lineIndex != lastLineIdx) {
-            if (!tokenLineStr.empty()) {
+        if (!started || token.lineIndex != lastLineIdx) {
+            if (started) {
                 lines.push_back(std::move(tokenLineStr));
             }
+            started = true;
             tokenLineStr = token.text;
             lastLineIdx = token.lineIndex;
+            lineStartMs.push_back(token.startMs);
             charPos = 0;
         } else {
             // Put commas next to end of text for grammar
@@ -445,9 +536,10 @@ Ass::LineInfo::LineInfo(const std::vector<Token>& tokens) {
             tokenLineStr += token.text;
         }
         tokenCharPositions.push_back(charPos);
+        tokenLines.push_back(lineStartMs.size() - 1);
     }
 
-    if (!tokenLineStr.empty()) {
+    if (started) {
         lines.push_back(std::move(tokenLineStr));
     }
 }

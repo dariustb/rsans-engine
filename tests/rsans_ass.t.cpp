@@ -857,3 +857,85 @@ TEST(AssTest, AssConstructorSizesHeaderBoxByTheFontsLineHeights) {
     EXPECT_NE(line.find(",1005)"), std::string::npos) << line;
     EXPECT_NE(line.find(" 117 0 117"), std::string::npos) << line;
 }
+
+namespace {
+// Twenty one-word lines, a line every half second: more than the 11 that fit
+// between the lyrics' top (1155) and the bottom margin with a 60 line height
+std::vector<Token> twentyLines() {
+    std::vector<Token> tokens;
+    for (int i = 0; i < 20; ++i) {
+        tokens.push_back({i + 1, "w" + std::to_string(i), i * 500, i * 500 + 400, i, std::nullopt});
+    }
+    return tokens;
+}
+}
+
+TEST(AssTest, AssConstructorDoesNotScrollGivenLinesThatFit) {
+    // Given
+    std::vector<Token> tokens = {
+        {1, "one", 0, 100, 0, std::nullopt},
+        {2, "two", 100, 200, 1, std::nullopt}
+    };
+    const ProjectData data = createTestProjectData(tokens);
+
+    // When
+    const Ass ass(data);
+
+    // Then: each line is shown once, all song long, with nothing moving or cut off
+    EXPECT_EQ(ass.text().find("\\move("), std::string::npos);
+    EXPECT_EQ(ass.text().find("\\clip("), std::string::npos);
+}
+
+TEST(AssTest, AssConstructorScrollsGivenMoreLinesThanFit) {
+    // Given
+    const ProjectData data = createTestProjectData(twentyLines());
+
+    // When
+    const Ass ass(data);
+    const std::string text = ass.text();
+
+    // Then: the first line stays put until the fifth line (at 2s) moves the
+    // sung line a third of the way down, then slides up a line over 300ms
+    EXPECT_NE(text.find("0:00:00.00,0:00:02.00,LyricText,,0,0,0,,{\\pos(50,1155)\\clip(0,1155,1080,1815)"),
+              std::string::npos) << text;
+    EXPECT_NE(text.find("0:00:02.00,0:00:02.50,LyricText,,0,0,0,,{\\move(50,1155,50,1095,0,300)\\clip(0,1155,1080,1815)"),
+              std::string::npos) << text;
+    // It stops scrolling once the last line is at the bottom, from the 13th line (6s)
+    EXPECT_NE(text.find("0:00:06.00,0:00:10.50,LyricText,,0,0,0,,{\\move(50,1815,50,1755,0,300)\\clip(0,1155,1080,1815)\\q2}w19"),
+              std::string::npos) << text;
+    EXPECT_EQ(text.find("0:00:06.50,"), std::string::npos);
+}
+
+TEST(AssTest, AssConstructorScrollsHighlightsWithTheirLines) {
+    // Given: a rhymed word on the 16th line, sung once the scrolling has stopped
+    std::vector<Token> tokens = twentyLines();
+    tokens.at(15).rhymeIndex = 0;
+    const ProjectData data = createTestProjectData(tokens, {"#FF0000"});
+
+    // When
+    const Ass ass(data);
+    const std::string text = ass.text();
+
+    // Then: it's drawn where its line has scrolled to, from when it's sung
+    const std::size_t highlight = text.find("Dialogue: 0,0:00:07.50,0:00:10.50,");
+    ASSERT_NE(highlight, std::string::npos) << text;
+    const std::string line = text.substr(highlight, text.find('\n', highlight) - highlight);
+    EXPECT_NE(line.find(",1515)\\clip(0,1155,1080,1815)"), std::string::npos) << line;
+}
+
+TEST(AssTest, AssConstructorOpensOnTheFirstLinesGivenUntimedLyrics) {
+    // Given: twenty lines that all start at 0
+    std::vector<Token> tokens = twentyLines();
+    for (Token& token : tokens) {
+        token.startMs = 0;
+        token.endMs = 0;
+    }
+    const ProjectData data = createTestProjectData(tokens);
+
+    // When
+    const Ass ass(data);
+
+    // Then: the first line is shown at the top, and nothing scrolls
+    EXPECT_NE(ass.text().find("{\\pos(50,1155)\\clip(0,1155,1080,1815)\\q2}w0"), std::string::npos) << ass.text();
+    EXPECT_EQ(ass.text().find("\\move("), std::string::npos);
+}

@@ -3,6 +3,7 @@
   import { fonts, loadPreviewFont } from "#lib/fonts.svelte.ts";
   import { ws } from "#lib/workspace.svelte.ts";
   import { DEFAULT_HEADER_BACKGROUND, groupColor, isComma, type Token } from "#lib/project.ts";
+  import { planScroll, scrollOffsetAt } from "#lib/scroll.ts";
 
   // Lays the frame out in video pixels and scales it to fit, using the same
   // positions as the engine's subtitles (rsans_ass.cpp). Text is measured by
@@ -144,6 +145,19 @@
   // The border between the cover and the lyrics. The header sits on it, the
   // cover is cut off at it and the lyrics start below it, as in the video.
   const mediaBottom = $derived(header?.mediaHeight || coverHeight);
+
+  // With more lines than fit, the lyrics scroll as the video's do: shown only
+  // between their top and the bottom margin, and moved up with the playhead
+  const lyricsTop = $derived(mediaBottom + LYRICS_GAP);
+  const scrollPlan = $derived(
+    planScroll(
+      lines.map((line) => line[0].startMs),
+      lyricsTop,
+      height,
+      lineHeight,
+    ),
+  );
+  const scrollOffset = $derived(scrollPlan.overflows ? scrollOffsetAt(scrollPlan, ws.playheadMs) : 0);
   const minBottom = $derived(Math.ceil(titleHeight)); // Keeps the header's top in the frame
   const SNAP_PX = 6; // Screen pixels from a snap point, such as the cover's own height, that snap to it
   const quarterHeight = $derived(Math.round(height * 0.25)); // The border also snaps to a quarter down
@@ -337,21 +351,29 @@
               </div>
             </div>
 
-            <!-- Each line starts at the margin, or is centered on the video -->
+            <!-- Cut off as the video's are, at the lines that fit, when there are more -->
             <div
-              class="absolute whitespace-pre text-black"
-              class:text-center={layout?.align === "center"}
-              style:left="{layout?.align === 'center' ? 0 : LEFT_MARGIN}px"
-              style:width={layout?.align === "center" ? `${width}px` : undefined}
-              style:top="{mediaBottom + LYRICS_GAP}px"
-              style:font-family={lyricsFont.family}
-              style:font-weight="normal"
-              style:font-size="{layout?.fontSize}px"
-              style:line-height="{lineHeight}px"
+              class="absolute inset-x-0"
+              class:overflow-hidden={scrollPlan.overflows}
+              style:top="{lyricsTop}px"
+              style:height={scrollPlan.overflows ? `${scrollPlan.visibleLines * lineHeight}px` : undefined}
             >
-              {#each lines as line, lineIndex (lineIndex)}
-                <div>{#each line as token, i (token.id)}{#if i > 0}{" "}{/if}<span style:background={highlight(token)}>{token.text}</span>{/each}</div>
-              {/each}
+              <!-- Each line starts at the margin, or is centered on the video -->
+              <div
+                class="absolute top-0 whitespace-pre text-black"
+                class:text-center={layout?.align === "center"}
+                style:left="{layout?.align === 'center' ? 0 : LEFT_MARGIN}px"
+                style:width={layout?.align === "center" ? `${width}px` : undefined}
+                style:transform={scrollOffset ? `translateY(${-scrollOffset * lineHeight}px)` : undefined}
+                style:font-family={lyricsFont.family}
+                style:font-weight="normal"
+                style:font-size="{layout?.fontSize}px"
+                style:line-height="{lineHeight}px"
+              >
+                {#each lines as line, lineIndex (lineIndex)}
+                  <div>{#each line as token, i (token.id)}{#if i > 0}{" "}{/if}<span style:background={highlight(token)}>{token.text}</span>{/each}</div>
+                {/each}
+              </div>
             </div>
           {/if}
         </div>
