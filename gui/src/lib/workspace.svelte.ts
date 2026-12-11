@@ -930,6 +930,30 @@ class Workspace {
     this.anchorWordStart(index, this.playheadMs);
   }
 
+  // Throws away the words' timings, keeping the words, lines and rhyme groups:
+  // each word gets an equal share of the song, ready to sync by hand
+  resetTimings() {
+    if (this.tokens.length === 0 || this.running) {
+      return;
+    }
+    this.confirm = {
+      title: "Reset the timings?",
+      body: "This keeps the words, lines and rhyme groups, but throws away when each word is sung, including starts you've set by hand. The words are spread evenly across the song, ready to sync with S.",
+      confirmLabel: "Reset timings",
+      action: () => {
+        const tokens = this.tokens;
+        const songMs = this.durationMs || tokens.length * 500; // Half a second each if the length isn't known
+        const slot = songMs / tokens.length;
+        tokens.forEach((token, i) => {
+          token.startMs = Math.round(i * slot);
+          token.endMs = Math.round((i + 1) * slot);
+          delete token.anchored;
+        });
+        this.exported = false;
+      },
+    };
+  }
+
   // Lets syncing move the word again
   clearAnchor(index: number) {
     const token = this.tokens[index];

@@ -14,7 +14,11 @@
     <button class="btn btn-primary" disabled={!ws.canRun("analyze")} onclick={() => ws.start("analyze")}>
       {ws.tokens.length > 0 ? "Transcribe again" : "Transcribe"}
     </button>
+    <button class="btn" disabled={ws.tokens.length === 0 || ws.running} onclick={() => ws.resetTimings()}>Reset timings</button>
   </div>
+  {#if ws.tokens.length > 0}
+    <p class="-mt-1 text-[0.8846rem] text-faint">Reset timings keeps the words but spreads them evenly across the song, to sync by hand on the Lyrics step.</p>
+  {/if}
 
   <RunPanel kinds={["analyze"]} />
 </div>
