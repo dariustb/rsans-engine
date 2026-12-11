@@ -1340,10 +1340,11 @@ class Workspace {
     }
   }
 
-  // Space on a word: stops if playing, otherwise plays from that word
-  playFromWordOrStop() {
-    if (this.playback === "playing") {
-      this.stopPlayback();
+  // Space on a word: pauses if playing, leaving the playhead where it was (to
+  // set a word's start there with S), otherwise plays from that word
+  playFromWordOrPause() {
+    if (this.playback === "playing" || this.audioLoading) {
+      this.pausePlayback();
       return;
     }
     const token = this.tokens[this.selectedWord];

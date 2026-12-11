@@ -72,7 +72,7 @@
         onedit();
         break;
       case " ":
-        ws.playFromWordOrStop();
+        ws.playFromWordOrPause();
         break;
       case "a":
       case "b":

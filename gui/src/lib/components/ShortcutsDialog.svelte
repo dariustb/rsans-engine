@@ -34,7 +34,7 @@
         ["Enter", "Edit the word"],
         ["A / B", "Add a word after / before"],
         ["Delete", "Delete the word"],
-        ["Space", "Play from the word, or stop"],
+        ["Space", "Play from the word, or pause where it's got to"],
       ],
     },
   ];

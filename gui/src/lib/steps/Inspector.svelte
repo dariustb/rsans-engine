@@ -151,9 +151,9 @@
               </div>
             </div>
           {/each}
-          <button class="btn mt-1.5 w-full" onclick={() => ws.playFromWordOrStop()}>
-            <Icon name={ws.playback === "playing" ? "stop" : "play"} size={12} />
-            {ws.playback === "playing" ? "Stop" : "Listen from here"}
+          <button class="btn mt-1.5 w-full" onclick={() => ws.playFromWordOrPause()}>
+            <Icon name={ws.playback === "playing" ? "pause" : "play"} size={12} />
+            {ws.playback === "playing" ? "Pause" : "Listen from here"}
           </button>
           <button
             class="btn mt-1.5 w-full"
