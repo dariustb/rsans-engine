@@ -43,7 +43,19 @@
     }
   }
 
+  // [ and ] nudge the word's start earlier or later; with Shift, its end. Alt
+  // makes the step finer. Matched by key position, since Shift and Alt change
+  // the character typed ({, or “ on a Mac).
+  const NUDGE_MS = 50;
+  const FINE_NUDGE_MS = 10;
+
   function onKeydown(event: KeyboardEvent) {
+    if ((event.code === "BracketLeft" || event.code === "BracketRight") && !event.ctrlKey && !event.metaKey) {
+      const step = event.altKey ? FINE_NUDGE_MS : NUDGE_MS;
+      ws.nudgeWord(ws.selectedWord, event.shiftKey ? "end" : "start", event.code === "BracketLeft" ? -step : step);
+      event.preventDefault();
+      return;
+    }
     // Alt+Up/Down moves the word to the line above or below; with Shift, onto a new line
     if (event.altKey && !event.ctrlKey && !event.metaKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
       const up = event.key === "ArrowUp";
@@ -97,7 +109,7 @@
   <!-- The grain is pinned to the window, so this background lines up with the area's own -->
   <div bind:clientHeight={barHeight} class="sticky top-0 z-10 flex flex-col gap-3 bg-grain pt-3 pb-2">
     <p class="select-none text-[0.8846rem] text-faint">
-      Arrow keys move · Alt+Up or Down moves to another line · S sets the start at the playhead · Enter edits · A or B adds after or before · Delete removes · Space plays from the word
+      Arrow keys move · Alt+Up or Down moves to another line · S sets the start at the playhead · [ or ] nudges it (Shift: the end, Alt: finer) · Enter edits · A or B adds after or before · Delete removes · Space plays from the word
     </p>
     {@render toolbar?.()}
   </div>

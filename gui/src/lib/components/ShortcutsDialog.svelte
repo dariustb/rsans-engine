@@ -29,6 +29,9 @@
       keys: [
         ["Arrow keys", "Move between words"],
         ["S", "Set the word's start at the playhead, pinning it"],
+        ["[ / ]", "Nudge the start 50 ms earlier / later"],
+        ["Shift+[ / Shift+]", "Nudge the end 50 ms earlier / later"],
+        ["Alt with [ or ]", "Nudge by 10 ms instead"],
         ["Alt+Up / Alt+Down", "Move the word to the line above / below"],
         ["Alt+Shift+Up / Down", "Put the word on a new line above / below"],
         ["Enter", "Edit the word"],

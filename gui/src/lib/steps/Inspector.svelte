@@ -11,10 +11,11 @@
   const NUDGE_MS = 50;
   const token = $derived(ws.tokens[ws.selectedWord]);
 
+  // keys: the shortcut for each direction on the lyrics sheet, if there is one
   const NUDGES = [
-    { id: "start", label: "Start" },
-    { id: "end", label: "End" },
-    { id: "move", label: "Move" },
+    { id: "start", label: "Start", keys: ["[", "]"] },
+    { id: "end", label: "End", keys: ["Shift+[", "Shift+]"] },
+    { id: "move", label: "Move", keys: null },
   ] as const;
 
   function timeOf(id: "start" | "end" | "move"): string {
@@ -142,10 +143,10 @@
               <span class="w-12">{nudge.label}</span>
               <span class="tabular flex-1 text-[0.9231rem] text-dim">{timeOf(nudge.id)}</span>
               <div class="flex gap-1">
-                <button class="btn btn-icon h-6! w-6!" disabled={ws.running} aria-label="{nudge.label} 50 milliseconds earlier" onclick={() => ws.nudgeWord(ws.selectedWord, nudge.id, -NUDGE_MS)}>
+                <button class="btn btn-icon h-6! w-6!" disabled={ws.running} aria-label="{nudge.label} 50 milliseconds earlier" title={nudge.keys ? `${nudge.keys[0]} (Alt for 10 ms)` : undefined} onclick={() => ws.nudgeWord(ws.selectedWord, nudge.id, -NUDGE_MS)}>
                   <Icon name="minus" size={12} />
                 </button>
-                <button class="btn btn-icon h-6! w-6!" disabled={ws.running} aria-label="{nudge.label} 50 milliseconds later" onclick={() => ws.nudgeWord(ws.selectedWord, nudge.id, NUDGE_MS)}>
+                <button class="btn btn-icon h-6! w-6!" disabled={ws.running} aria-label="{nudge.label} 50 milliseconds later" title={nudge.keys ? `${nudge.keys[1]} (Alt for 10 ms)` : undefined} onclick={() => ws.nudgeWord(ws.selectedWord, nudge.id, NUDGE_MS)}>
                   <Icon name="plus" size={12} />
                 </button>
               </div>
