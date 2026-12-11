@@ -8,6 +8,7 @@ export interface Token {
   lineIndex: number;
   rhymeIndex: number | null;
   anchored?: boolean; // Its start was set by hand, so syncing other words never moves it
+  endSet?: boolean; // Its end was set by hand, so it can stop short of the next word's start
 }
 
 export type LyricAlign = "left" | "center";

@@ -187,6 +187,7 @@ function errorText(error: unknown): string {
 }
 
 const NUDGE_LIMIT_MS = 1000; // Longest gap a new word fills
+const MIN_WORD_MS = 10; // Shortest a nudge leaves the word next to it
 
 class Workspace {
   project = $state<ProjectFile | null>(null);
@@ -806,14 +807,53 @@ class Workspace {
       return;
     }
     const songEnd = this.project?.audio.length ? this.durationMs : Number.POSITIVE_INFINITY;
+    const previous: Token | undefined = this.tokens[index - 1];
+    const next: Token | undefined = this.tokens[index + 1];
+    // Nudged into a neighbor, the word takes over that part of it, leaving it at
+    // least MIN_WORD_MS long; nudged away, a gap opens and the neighbor stays put.
+    // (Never past where it already is, if words overlapped before.)
+    const earliestStart = Math.min(previous ? Math.min(previous.endMs, previous.startMs + MIN_WORD_MS) : 0, token.startMs);
+    const latestEnd = Math.max(next ? Math.max(next.startMs, next.endMs - MIN_WORD_MS) : songEnd, token.endMs);
+
     if (what === "start") {
-      token.startMs = Math.min(Math.max(token.startMs + deltaMs, 0), token.endMs);
+      token.startMs = Math.min(Math.max(token.startMs + deltaMs, earliestStart), token.endMs);
     } else if (what === "end") {
-      token.endMs = Math.min(Math.max(token.endMs + deltaMs, token.startMs), songEnd);
+      token.endMs = Math.min(Math.max(token.endMs + deltaMs, token.startMs), latestEnd);
     } else {
-      const shift = Math.min(Math.max(deltaMs, -token.startMs), songEnd - token.endMs);
+      const shift = Math.min(Math.max(deltaMs, earliestStart - token.startMs), latestEnd - token.endMs);
       token.startMs += shift;
       token.endMs += shift;
+    }
+    // The word before ends where this one now starts, unless its end was set by
+    // hand and still stops short; running into it overrides that
+    if (previous && what !== "end" && (!previous.endSet || previous.endMs > token.startMs)) {
+      previous.endMs = Math.max(token.startMs, previous.startMs);
+      delete previous.endSet;
+    }
+    if (next && what === "end") {
+      // Pushed later, the next word starts where this ends; pulled earlier, the
+      // gap is this word's end set by hand
+      if (next.startMs < token.endMs) {
+        next.startMs = Math.min(token.endMs, next.endMs);
+      }
+      if (token.endMs < next.startMs) {
+        token.endSet = true;
+      } else {
+        delete token.endSet;
+      }
+    } else if (next && what === "move" && (!token.endSet || next.startMs < token.endMs)) {
+      next.startMs = Math.min(token.endMs, next.endMs);
+      delete token.endSet;
+    } else if (what === "end") {
+      token.endSet = true; // The last word: there's no next word to meet
+    }
+    // The words around it run into the word after them, unless set by hand
+    for (const k of [index - 1, index, index + 1]) {
+      const word = this.tokens[k];
+      const following = this.tokens[k + 1];
+      if (word && following && !word.endSet && following.startMs >= word.startMs) {
+        word.endMs = following.startMs;
+      }
     }
     this.exported = false;
   }
@@ -948,6 +988,7 @@ class Workspace {
           token.startMs = Math.round(i * slot);
           token.endMs = Math.round((i + 1) * slot);
           delete token.anchored;
+          delete token.endSet;
         });
         this.exported = false;
       },

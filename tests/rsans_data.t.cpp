@@ -1646,7 +1646,7 @@ TEST_F(ProjectValidationTest, AcceptsLeftAndCenterLyricAlign) {
     }
 }
 
-TEST(ProjectDataTest, ToJsonKeepsAnchoredWordsAndOmitsTheFlagOtherwise) {
+TEST(ProjectDataTest, ToJsonKeepsAnchoredAndEndSetWordsAndOmitsTheFlagsOtherwise) {
     // Given
     const std::string inputJson = R"({
         "header": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "title": "T", "titleSize": 64, "artist": "A", "artistSize": 36, "media": "c.png"},
@@ -1656,7 +1656,7 @@ TEST(ProjectDataTest, ToJsonKeepsAnchoredWordsAndOmitsTheFlagOtherwise) {
         "model": {"path": "models/base.bin"},
         "colorSwatch": [],
         "tokens": [
-            {"id": 1, "text": "set", "startMs": 0, "endMs": 100, "lineIndex": 0, "rhymeIndex": null, "anchored": true},
+            {"id": 1, "text": "set", "startMs": 0, "endMs": 100, "lineIndex": 0, "rhymeIndex": null, "anchored": true, "endSet": true},
             {"id": 2, "text": "free", "startMs": 100, "endMs": 200, "lineIndex": 0, "rhymeIndex": null}
         ]
     })";
@@ -1670,4 +1670,7 @@ TEST(ProjectDataTest, ToJsonKeepsAnchoredWordsAndOmitsTheFlagOtherwise) {
     EXPECT_FALSE(data.tokens.at(1).anchored);
     EXPECT_EQ(j["tokens"][0]["anchored"], true);
     EXPECT_FALSE(j["tokens"][1].contains("anchored"));
+    EXPECT_TRUE(data.tokens.at(0).endSet);
+    EXPECT_EQ(j["tokens"][0]["endSet"], true);
+    EXPECT_FALSE(j["tokens"][1].contains("endSet"));
 }

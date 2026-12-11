@@ -184,6 +184,9 @@ ProjectData::ProjectData(const std::string& jsonContent) {
             if (tokenJson.contains("anchored") && tokenJson.at("anchored").is_boolean()) {
                 token.anchored = tokenJson.at("anchored").get<bool>();
             }
+            if (tokenJson.contains("endSet") && tokenJson.at("endSet").is_boolean()) {
+                token.endSet = tokenJson.at("endSet").get<bool>();
+            }
 
             tokens.push_back(token);
         }
@@ -255,6 +258,9 @@ std::string ProjectData::toJson() const {
             : json(nullptr);
         if (token.anchored) {
             tokenJson["anchored"] = true;  // Optional: left out for words that aren't
+        }
+        if (token.endSet) {
+            tokenJson["endSet"] = true;
         }
         j["tokens"].push_back(tokenJson);
     }
