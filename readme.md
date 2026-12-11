@@ -48,7 +48,7 @@ sudo apt-get install build-essential cmake git pkg-config clang-tidy libass-dev 
 
 ### To run
 - **FFmpeg** on your `PATH` (or pass `--ffmpeg /path/to/ffmpeg`). Used to convert audio for transcription and to render the video.
-- **A Whisper model** in ggml format (`ggml-*.bin`). The interactive UI lists whisper.cpp's models and can download them for you (see below). Or fetch one with whisper.cpp's download script, e.g. `base.en`:
+- **A Whisper model** in ggml format (`ggml-*.bin`). The build downloads `base.en` (about 142 MiB) to `engine/models/ggml-base.en.bin` the first time, and checks it against its published SHA-1. Configure with `-DRSANS_WHISPER_MODEL=base` (or another model's name) to download a different one, or with `-DRSANS_DOWNLOAD_WHISPER_MODEL=OFF` to skip it; it's always skipped in GitHub Actions. The interactive UI also lists whisper.cpp's models and can download them for you (see below). Or fetch one with whisper.cpp's download script, e.g. `base.en`:
   ```sh
   sh engine/build/_deps/whisper-src/models/download-ggml-model.sh base.en
   ```

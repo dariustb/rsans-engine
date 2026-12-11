@@ -17,6 +17,7 @@ build/
 dist/
 output/
 engine/cmudict/
+engine/models/
 
 # Dev Files
 examples/

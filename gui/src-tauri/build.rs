@@ -58,8 +58,19 @@ fn whisper_dir() {
     println!("cargo:rustc-env=RSANS_WHISPER_CPP_DIR={dir}");
 }
 
+/// Where Whisper models are stored: the engine's `engine/models/`, which its
+/// build downloads the first one to. Set as a full path, since model paths are
+/// saved in projects.
+fn models_dir() {
+    let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
+    let models = manifest.join("../../engine/models");
+    let models = models.canonicalize().unwrap_or_else(|_| std::path::absolute(&models).unwrap());
+    println!("cargo:rustc-env=RSANS_MODELS_DIR={}", models.display());
+}
+
 fn main() {
     copy_engine();
     whisper_dir();
+    models_dir();
     tauri_build::build()
 }

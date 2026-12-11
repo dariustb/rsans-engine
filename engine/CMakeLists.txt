@@ -36,6 +36,34 @@ file(COPY ${cmudict_SOURCE_DIR}/cmudict.dict
 file(COPY ${cmudict_SOURCE_DIR}/LICENSE
      DESTINATION ${CMUDICT_DIR})
 
+# Download a Whisper model to engine/models/, once, as part of the build, so
+# analyze works straight away. Off in CI (GitHub Actions), which has no use for
+# it; configure with -DRSANS_DOWNLOAD_WHISPER_MODEL=OFF to skip it anywhere.
+if(DEFINED ENV{GITHUB_ACTIONS})
+    set(downloadModelDefault OFF)
+else()
+    set(downloadModelDefault ON)
+endif()
+option(RSANS_DOWNLOAD_WHISPER_MODEL "Download a Whisper model to engine/models/ when building" ${downloadModelDefault})
+set(RSANS_WHISPER_MODEL "base.en" CACHE STRING "The Whisper model the build downloads (base.en, base, ...)")
+
+if(RSANS_DOWNLOAD_WHISPER_MODEL)
+    if(DEFINED ENV{GITHUB_ACTIONS})
+        message(FATAL_ERROR "RSANS_DOWNLOAD_WHISPER_MODEL is not allowed in GitHub Actions")
+    endif()
+    set(MODELS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/models)
+    set(modelFile ${MODELS_DIR}/ggml-${RSANS_WHISPER_MODEL}.bin)
+    file(MAKE_DIRECTORY ${MODELS_DIR})
+    add_custom_command(
+        OUTPUT ${modelFile}
+        COMMAND ${CMAKE_COMMAND} -DMODEL=${RSANS_WHISPER_MODEL} -DDESTINATION=${modelFile}
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/DownloadWhisperModel.cmake
+        COMMENT "Downloading Whisper model ${RSANS_WHISPER_MODEL}"
+        VERBATIM
+    )
+    add_custom_target(whisper_model ALL DEPENDS ${modelFile})
+endif()
+
 include(CTest)
 
 add_subdirectory(src)

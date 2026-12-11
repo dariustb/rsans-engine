@@ -135,7 +135,7 @@
                 disabled={ws.modelDownloading}
                 title={ws.modelDownloading
                   ? "Wait for the model that's downloading, or cancel it first"
-                  : `Download ${chosenModel.name} into ${folderOf(chosenModel.path) ?? "the whisper.cpp models folder"}`}
+                  : `Download ${chosenModel.name} into ${folderOf(chosenModel.path) ?? "the engine's models folder"}`}
                 onclick={() => ws.downloadChosenModel()}
               >
                 Download{chosenModel.sizeBytes === null ? "" : ` (${chosenModel.sizeEstimated ? "~" : ""}${formatSize(chosenModel.sizeBytes)})`}
@@ -147,7 +147,7 @@
           </div>
           <div class="mt-1.5 flex items-center gap-3 text-[0.8846rem] text-faint">
             {#if ws.modelsListed && ws.models.length === 0}
-              <span class="text-warn">No models found in {ws.settings.whisperDir || "the whisper.cpp folder"}. Set the whisper.cpp folder under Advanced settings.</span>
+              <span class="text-warn">No models installed in engine/models, and none to download from {ws.settings.whisperDir || "the whisper.cpp folder"}. Set the whisper.cpp folder under Advanced settings.</span>
             {:else if ws.models.length > 0}
               <label class="flex items-center gap-1.5">
                 <input type="checkbox" class="accent-accent" bind:checked={showAllModels} />
@@ -313,7 +313,7 @@
           <PathInput {id} {invalid} {describedBy} title="Choose the FFmpeg program" bind:value={() => ws.settings.ffmpegPath, (value) => ws.setSetting("ffmpegPath", value)} />
         {/snippet}
       </Field>
-      <Field label="whisper.cpp folder" field="settings.whisperDir" hint="Models are listed from and downloaded to its models folder. Belongs to this computer, not the project.">
+      <Field label="whisper.cpp folder" field="settings.whisperDir" hint="Lists the models that can be downloaded, and downloads them into engine/models. Belongs to this computer, not the project.">
         {#snippet children({ id, invalid, describedBy })}
           <PathInput {id} {invalid} {describedBy} title="Choose the whisper.cpp folder" folder bind:value={() => ws.settings.whisperDir, (value) => ws.setSetting("whisperDir", value)} />
         {/snippet}

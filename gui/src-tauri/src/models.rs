@@ -1,10 +1,12 @@
-//! The Whisper models whisper.cpp can download, as the terminal UI lists and
-//! downloads them (src/tui/rsans_whisper_models.cpp). They're read from a
-//! whisper.cpp checkout rather than written here, so the list stays current:
+//! The Whisper models whisper.cpp can download, as the terminal UI lists them
+//! (engine/src/tui/rsans_whisper_models.cpp). They're read from a whisper.cpp
+//! checkout rather than written here, so the list stays current:
 //!   - names from models/download-ggml-model.sh (its `models="..."` list)
 //!   - sizes from the disk-size table in models/README.md
 //!
-//! Models are stored where that script puts them: `<whisper.cpp>/models`.
+//! Models are stored in the engine's own models folder, `engine/models/` (see
+//! build.rs), where the engine's build downloads its first one. That script
+//! downloads them there too.
 
 use std::collections::HashMap;
 use std::io::{BufReader, Read};
@@ -26,7 +28,7 @@ use crate::settings::expand_home;
 #[serde(rename_all = "camelCase")]
 pub struct WhisperModel {
     name: String,
-    /// `<whisper.cpp>/models/ggml-<name>.bin`, as a full path
+    /// `<models folder>/ggml-<name>.bin`, as a full path
     path: String,
     installed: bool,
     /// The download size, if it's known
@@ -37,18 +39,24 @@ pub struct WhisperModel {
     main: bool,
 }
 
+/// Where models are stored: the engine's `engine/models/`, set when the app
+/// was built (see build.rs)
+pub fn models_folder() -> PathBuf {
+    full_path(Path::new(env!("RSANS_MODELS_DIR")))
+}
+
 /// As a full path without `..` in it, since model paths are saved in projects
-fn models_dir(whisper_dir: &str) -> PathBuf {
-    let folder = expand_home(whisper_dir.trim());
-    folder
-        .canonicalize()
-        .or_else(|_| std::path::absolute(&folder))
-        .unwrap_or(folder)
-        .join("models")
+fn full_path(folder: &Path) -> PathBuf {
+    folder.canonicalize().or_else(|_| std::path::absolute(folder)).unwrap_or_else(|_| folder.to_owned())
+}
+
+/// The checkout's models folder, with its download script and size table
+fn catalog_dir(whisper_dir: &str) -> PathBuf {
+    full_path(&expand_home(whisper_dir.trim())).join("models")
 }
 
 fn download_script(whisper_dir: &str) -> PathBuf {
-    models_dir(whisper_dir).join("download-ggml-model.sh")
+    catalog_dir(whisper_dir).join("download-ggml-model.sh")
 }
 
 fn is_installed(path: &Path) -> bool {
@@ -110,15 +118,38 @@ fn is_main(model: &WhisperModel, names: &[String]) -> bool {
     model.installed || (!variant && !has_english_only && !superseded)
 }
 
-/// Every model the checkout can download, in the script's order. Empty if the
-/// folder isn't a whisper.cpp checkout (it has no download script).
-fn list_models(whisper_dir: &str) -> Vec<WhisperModel> {
-    if whisper_dir.trim().is_empty() {
-        return Vec::new();
+/// The models installed in `folder`, by name: `ggml-<name>.bin` files
+fn installed_names(folder: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| is_installed(&entry.path()))
+        .filter_map(|entry| {
+            let file = entry.file_name().into_string().ok()?;
+            Some(file.strip_prefix("ggml-")?.strip_suffix(".bin")?.to_owned())
+        })
+        .collect();
+    names.sort();
+    names
+}
+
+/// Every model the checkout can download, in the script's order, stored in
+/// `folder`, then any other model installed there. Only the installed ones if
+/// whisper.cpp's folder isn't a checkout (it has no download script).
+fn list_models(whisper_dir: &str, folder: &Path) -> Vec<WhisperModel> {
+    let catalog = catalog_dir(whisper_dir);
+    let mut names = if whisper_dir.trim().is_empty() {
+        Vec::new()
+    } else {
+        parse_model_names(&std::fs::read_to_string(download_script(whisper_dir)).unwrap_or_default())
+    };
+    let sizes = parse_model_sizes(&std::fs::read_to_string(catalog.join("README.md")).unwrap_or_default());
+    for name in installed_names(folder) {
+        if !names.contains(&name) {
+            names.push(name);
+        }
     }
-    let folder = models_dir(whisper_dir);
-    let names = parse_model_names(&std::fs::read_to_string(download_script(whisper_dir)).unwrap_or_default());
-    let sizes = parse_model_sizes(&std::fs::read_to_string(folder.join("README.md")).unwrap_or_default());
 
     let mut models: Vec<WhisperModel> = names
         .iter()
@@ -144,7 +175,7 @@ fn list_models(whisper_dir: &str) -> Vec<WhisperModel> {
 
 #[tauri::command(async)]
 pub fn whisper_models(whisper_dir: String) -> Vec<WhisperModel> {
-    list_models(&whisper_dir)
+    list_models(&whisper_dir, &models_folder())
 }
 
 /// Download progress (0 to 1) from a line of curl, wget or wget2 output, if the
@@ -223,17 +254,20 @@ fn error_event(message: String) -> Value {
     json!({ "event": "error", "message": message })
 }
 
-/// Downloads a model with whisper.cpp's own script, reporting "stage",
-/// "progress", "log", then "done", "error" or "cancelled", as engine steps do.
-/// A failed or cancelled download leaves no partial file, which would look
-/// installed. Answers the model's path if it was downloaded.
-fn download(downloads: &Downloads, whisper_dir: &str, name: &str, on_event: &Channel<Value>) -> Result<Option<String>, String> {
-    let model = list_models(whisper_dir)
+/// Downloads a model into `folder` with whisper.cpp's own script, reporting
+/// "stage", "progress", "log", then "done", "error" or "cancelled", as engine
+/// steps do. A failed or cancelled download leaves no partial file, which
+/// would look installed. Answers the model's path if it was downloaded.
+fn download(downloads: &Downloads, whisper_dir: &str, folder: &Path, name: &str, on_event: &Channel<Value>) -> Result<Option<String>, String> {
+    if !download_script(whisper_dir).is_file() {
+        return Err(format!("whisper.cpp in {whisper_dir} has no download script"));
+    }
+    let model = list_models(whisper_dir, folder)
         .into_iter()
         .find(|model| model.name == name)
         .ok_or_else(|| format!("whisper.cpp in {whisper_dir} doesn't offer a model named {name}"))?;
     let target = PathBuf::from(&model.path);
-    let folder = models_dir(whisper_dir);
+    std::fs::create_dir_all(folder).map_err(|error| format!("Can't create {}: {error}", folder.display()))?;
 
     // The script skips models that already exist, so clear out an empty file
     if target.is_file() && !is_installed(&target) {
@@ -244,7 +278,7 @@ fn download(downloads: &Downloads, whisper_dir: &str, name: &str, on_event: &Cha
     let mut child = Command::new("sh")
         .arg(download_script(whisper_dir))
         .arg(name)
-        .arg(&folder)
+        .arg(folder)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -318,7 +352,7 @@ pub fn download_model(downloads: State<'_, Downloads>, whisper_dir: String, name
         let cancelled = current.as_ref().is_some_and(|download| download.cancelled);
         *current = Some(Download { pid: None, cancelled });
     }
-    let result = download(&downloads, &whisper_dir, &name, &on_event).unwrap_or_else(|message| {
+    let result = download(&downloads, &whisper_dir, &models_folder(), &name, &on_event).unwrap_or_else(|message| {
         let _ = on_event.send(error_event(message));
         None
     });
@@ -355,13 +389,19 @@ mod tests {
     const SCRIPT: &str = "#!/bin/sh\n# comment\nmodels=\"tiny\ntiny.en\nbase\nbase.en\nlarge-v1\nlarge-v2\nlarge-v3\nlarge-v3-q5_0\nlarge-v3-turbo\nsmall.en-tdrz\"\n\nlist_models() {\n";
     const README: &str = "| Model | Disk | SHA |\n| ----- | ---- | --- |\n| tiny               | 75 MiB  | `bd57` |\n| base.en            | 142 MiB | `137c` |\n| large-v3           | 2.9 GiB | `ad82` |\n";
 
+    /// A whisper.cpp checkout, and beside it the folder models are stored in
     fn checkout(name: &str) -> PathBuf {
         let folder = std::env::temp_dir().join(format!("rsans-gui-models-test-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(folder.join("models")).unwrap();
+        std::fs::create_dir_all(folder.join("stored")).unwrap();
         std::fs::write(folder.join("models/download-ggml-model.sh"), SCRIPT).unwrap();
         std::fs::write(folder.join("models/README.md"), README).unwrap();
         folder
+    }
+
+    fn list(folder: &Path) -> Vec<WhisperModel> {
+        list_models(folder.to_str().unwrap(), &folder.join("stored"))
     }
 
     #[test]
@@ -382,12 +422,15 @@ mod tests {
     #[test]
     fn models_are_listed_with_full_paths_and_what_is_installed() {
         let folder = checkout("list");
-        std::fs::write(folder.join("models/ggml-base.en.bin"), "weights").unwrap();
-        std::fs::write(folder.join("models/ggml-tiny.en.bin"), "").unwrap();
-        let models = list_models(folder.to_str().unwrap());
+        std::fs::write(folder.join("stored/ggml-base.en.bin"), "weights").unwrap();
+        std::fs::write(folder.join("stored/ggml-tiny.en.bin"), "").unwrap();
+        // One in the checkout's own folder is no longer where models are kept
+        std::fs::write(folder.join("models/ggml-tiny.bin"), "weights").unwrap();
+        let models = list(&folder);
         let find = |name: &str| models.iter().find(|model| model.name == name).unwrap();
 
-        assert_eq!(find("base.en").path, folder.join("models/ggml-base.en.bin").to_str().unwrap());
+        assert_eq!(find("base.en").path, folder.join("stored/ggml-base.en.bin").to_str().unwrap());
+        assert!(!find("tiny").installed);
         assert!(find("base.en").installed);
         assert!(!find("tiny.en").installed, "an empty file isn't a model");
 
@@ -403,15 +446,30 @@ mod tests {
     #[test]
     fn installed_models_are_always_offered() {
         let folder = checkout("installed");
-        std::fs::write(folder.join("models/ggml-base.bin"), "weights").unwrap();
-        let models = list_models(folder.to_str().unwrap());
+        std::fs::write(folder.join("stored/ggml-base.bin"), "weights").unwrap();
+        let models = list(&folder);
         assert!(models.iter().find(|model| model.name == "base").unwrap().main);
     }
 
     #[test]
-    fn a_folder_without_the_script_has_no_models() {
-        assert!(list_models("/no/such/whisper.cpp").is_empty());
-        assert!(list_models("").is_empty());
+    fn models_the_script_doesnt_offer_are_listed_once_installed() {
+        let folder = checkout("extra");
+        std::fs::write(folder.join("stored/ggml-custom-finetune.bin"), "weights").unwrap();
+        let models = list(&folder);
+        let custom = models.last().unwrap();
+        assert_eq!(custom.name, "custom-finetune");
+        assert!(custom.installed && custom.main);
+    }
+
+    #[test]
+    fn without_a_checkout_only_installed_models_are_listed() {
+        let folder = checkout("no-checkout");
+        std::fs::write(folder.join("stored/ggml-base.en.bin"), "weights").unwrap();
+        for whisper_dir in ["/no/such/whisper.cpp", ""] {
+            let models = list_models(whisper_dir, &folder.join("stored"));
+            assert_eq!(models.iter().map(|model| model.name.as_str()).collect::<Vec<_>>(), ["base.en"]);
+        }
+        assert!(list_models("", Path::new("/no/such/models")).is_empty());
     }
 
     #[test]
@@ -443,7 +501,7 @@ mod tests {
         if cancel {
             *downloads.0.lock().unwrap() = Some(Download { pid: None, cancelled: true });
         }
-        let result = download(&downloads, folder.to_str().unwrap(), "base.en", &channel).unwrap();
+        let result = download(&downloads, folder.to_str().unwrap(), &folder.join("stored"), "base.en", &channel).unwrap();
         let events = events.lock().unwrap().clone();
         (result, events)
     }
@@ -457,7 +515,8 @@ mod tests {
         let folder = checkout("download");
         let script = "models=\"base.en\"\necho ' 50  142M   50 71.0M'\nprintf weights > \"$2/ggml-$1.bin\"\n";
         let (result, events) = run_download(&folder, script, false);
-        assert_eq!(result.as_deref(), folder.join("models/ggml-base.en.bin").to_str());
+        assert_eq!(result.as_deref(), folder.join("stored/ggml-base.en.bin").to_str());
+        assert!(!folder.join("models/ggml-base.en.bin").exists(), "downloaded to the models folder, not the checkout");
         assert!(events.iter().any(|event| event["event"] == "progress" && event["fraction"] == 0.5));
         assert_eq!(last_event(&events), "done");
     }
@@ -470,7 +529,7 @@ mod tests {
         assert!(result.is_none());
         assert_eq!(last_event(&events), "error");
         assert!(events.iter().any(|event| event["message"] == "Failed to download"));
-        assert!(!folder.join("models/ggml-base.en.bin").exists());
+        assert!(!folder.join("stored/ggml-base.en.bin").exists());
     }
 
     #[test]
@@ -482,6 +541,6 @@ mod tests {
         assert!(result.is_none());
         assert_eq!(last_event(&events), "cancelled");
         assert!(started.elapsed() < Duration::from_secs(10));
-        assert!(!folder.join("models/ggml-base.en.bin").exists());
+        assert!(!folder.join("stored/ggml-base.en.bin").exists());
     }
 }

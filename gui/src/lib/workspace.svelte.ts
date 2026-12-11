@@ -65,10 +65,11 @@ export interface RunState {
 
 export type DialogId = "about" | "shortcuts";
 
-// A model whisper.cpp can download, from the backend (src-tauri/src/models.rs)
+// A model whisper.cpp can download, or one already installed, from the backend
+// (src-tauri/src/models.rs)
 export interface WhisperModel {
   name: string;
-  path: string; // <whisper.cpp>/models/ggml-<name>.bin
+  path: string; // engine/models/ggml-<name>.bin, as a full path
   installed: boolean;
   sizeBytes: number | null;
   sizeEstimated: boolean;
@@ -224,7 +225,7 @@ class Workspace {
   settings = $state({ ffmpegPath: "ffmpeg", whisperDir: "" });
   private settingTimers = new Map<SettingName, ReturnType<typeof setTimeout>>();
 
-  // The models the whisper.cpp folder offers, and the one downloading
+  // The models installed in engine/models or offered by the whisper.cpp folder, and the one downloading
   models = $state<WhisperModel[]>([]);
   modelsListed = $state(false);
   download = $state<DownloadState | null>(null);

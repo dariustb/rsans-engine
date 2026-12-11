@@ -45,7 +45,7 @@ jobs:
     # Configuring also copies the pronouncing dictionary to engine/cmudict/.
     - name: Build engine
       run: |
-        cmake -S ${{github.workspace}}/engine -B ${{github.workspace}}/engine/build -DCMAKE_BUILD_TYPE=Release
+        cmake -S ${{github.workspace}}/engine -B ${{github.workspace}}/engine/build -DRSANS_DOWNLOAD_WHISPER_MODEL=OFF -DCMAKE_BUILD_TYPE=Release
         cmake --build ${{github.workspace}}/engine/build --target rsans-engine
 
     - name: Install frontend packages
