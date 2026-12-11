@@ -144,7 +144,8 @@
   // cover is cut off at it and the lyrics start below it, as in the video.
   const mediaBottom = $derived(header?.mediaHeight || coverHeight);
   const minBottom = $derived(Math.ceil(titleHeight)); // Keeps the header's top in the frame
-  const SNAP_PX = 6; // Screen pixels from the cover's own height that snap back to it
+  const SNAP_PX = 6; // Screen pixels from a snap point, such as the cover's own height, that snap to it
+  const quarterHeight = $derived(Math.round(height * 0.25)); // The border also snaps to a quarter down
 
   // An image taller than the space above the border can be moved up within it,
   // as far as its bottom meeting the border. The placeholder can't be.
@@ -163,12 +164,17 @@
     }
   }
 
-  function setMediaBottom(value: number) {
+  // snap: only when dragged, so the arrow keys can step past a snap point
+  function setMediaBottom(value: number, snap = false) {
     if (!ws.project) {
       return;
     }
-    const clamped = Math.round(Math.min(height, Math.max(minBottom, value)));
-    if (Math.abs(clamped - coverHeight) * scale <= SNAP_PX) {
+    let clamped = Math.round(Math.min(height, Math.max(minBottom, value)));
+    const near = (point: number) => snap && Math.abs(clamped - point) * scale <= SNAP_PX;
+    if (!near(coverHeight) && near(quarterHeight) && quarterHeight >= minBottom) {
+      clamped = quarterHeight;
+    }
+    if (clamped === Math.round(coverHeight) || near(coverHeight)) {
       // Follows the cover again if it's changed, which then shows whole
       delete ws.project.header.mediaHeight;
       delete ws.project.header.mediaOffset;
@@ -214,7 +220,7 @@
   function drag(event: PointerEvent) {
     const moved = pointerY(event) - grabY;
     if (dragging === "border") {
-      setMediaBottom(grabValue + moved);
+      setMediaBottom(grabValue + moved, true);
     } else if (dragging === "cover") {
       setMediaOffset(grabValue - moved); // Dragging down shows more of the top
     } else if (dragging) {
@@ -264,7 +270,7 @@
       setMediaBottom(moves[event.key]());
     } else if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
-      setMediaBottom(coverHeight);
+      setMediaBottom(coverHeight, true);
     }
   }
 
@@ -349,6 +355,15 @@
           {/if}
         </div>
 
+        {#if dragging === "border" && quarterHeight >= minBottom}
+          <!-- Where the border snaps to a quarter of the way down -->
+          <div
+            class="pointer-events-none absolute inset-x-0 border-t border-dashed transition-colors
+              {Math.round(mediaBottom) === quarterHeight ? 'border-accent' : 'border-white/40'}"
+            style:top="{quarterHeight * scale}px"
+          ></div>
+        {/if}
+
         {#if ws.project && scale && coverOverflow > 0}
           <div
             role="slider"
@@ -420,7 +435,7 @@
             onpointermove={drag}
             onpointerup={() => (dragging = null)}
             onpointercancel={() => (dragging = null)}
-            ondblclick={() => setMediaBottom(coverHeight)}
+            ondblclick={() => setMediaBottom(coverHeight, true)}
             onkeydown={onBorderKeydown}
           >
             <div
