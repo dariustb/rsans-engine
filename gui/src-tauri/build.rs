@@ -9,7 +9,7 @@ fn copy_engine() {
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
     let source = std::env::var_os("RSANS_ENGINE")
         .map(PathBuf::from)
-        .unwrap_or_else(|| manifest.join("../../build/engine/rsans-engine"));
+        .unwrap_or_else(|| manifest.join("../../engine/build/src/rsans-engine"));
     println!("cargo:rerun-if-changed={}", source.display());
 
     let target = std::env::var("TARGET").unwrap();
@@ -43,7 +43,7 @@ fn same_file_contents(a: &Path, b: &Path) -> bool {
 fn whisper_dir() {
     println!("cargo:rerun-if-env-changed=RSANS_WHISPER_CPP_DIR");
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
-    let build = manifest.join("../../build");
+    let build = manifest.join("../../engine/build");
     let cache = build.join("CMakeCache.txt");
     println!("cargo:rerun-if-changed={}", cache.display());
     let configured = std::env::var("RSANS_WHISPER_CPP_DIR").ok().filter(|dir| !dir.is_empty()).or_else(|| {

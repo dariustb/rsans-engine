@@ -121,11 +121,15 @@ ProjectData defaultProject() {
     project.colorSwatch = {Color("#FF8800"), Color("#00AAFF"), Color("#AA55FF"),
                            Color("#33CC66"), Color("#FF3366"), Color("#FFCC00")};
 
-    // The build copies CMUdict to data/ in the source tree
+    // The build copies CMUdict to engine/data/, found when started from the
+    // repository's root or from engine/
     std::error_code ec;
-    const std::filesystem::path bundledDict = std::filesystem::path("data") / "cmudict.dict";
-    if (std::filesystem::is_regular_file(bundledDict, ec)) {
-        project.cmudict = std::filesystem::absolute(bundledDict, ec).string();
+    for (const std::filesystem::path bundledDict : {std::filesystem::path("engine") / "data" / "cmudict.dict",
+                                                    std::filesystem::path("data") / "cmudict.dict"}) {
+        if (std::filesystem::is_regular_file(bundledDict, ec)) {
+            project.cmudict = std::filesystem::absolute(bundledDict, ec).string();
+            break;
+        }
     }
     return project;
 }

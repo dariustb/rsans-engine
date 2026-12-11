@@ -313,7 +313,7 @@ mod tests {
 
     /// The engine CMake builds, which build.rs also bundles
     fn engine() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../build/engine/rsans-engine")
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../engine/build/src/rsans-engine")
     }
 
     fn project(cmudict: &Path, words: &[&str]) -> Value {
@@ -358,7 +358,7 @@ mod tests {
     }
 
     fn cmudict() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/cmudict.dict")
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../engine/data/cmudict.dict")
     }
 
     #[test]

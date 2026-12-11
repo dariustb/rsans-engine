@@ -14,6 +14,10 @@ It can be used two ways:
 - **Interactive terminal UI:** run `rsans-engine` in a terminal to fill in the settings, run each step with live progress, and preview the lyrics.
 - **Command line:** subcommands that read and write a project file (`.rsans`, JSON inside), for scripts and automation.
 
+## Repository layout
+- `engine/`: the C++ engine, `rsans-engine`, with its CMake build (`engine/CMakeLists.txt`), source (`engine/src/`) and tests (`engine/tests/`). It builds to `engine/build/`.
+- `gui/`: the desktop app, `rsans` (see [gui/README.md](gui/README.md)), which runs the engine.
+
 ## Features
 - Offline audio processing (no cloud dependency)
 - Accepts WAV, FLAC, OGG, Opus, MP3 and AIFF audio at any sample rate (AAC/M4A is not supported)
@@ -46,22 +50,22 @@ sudo apt-get install build-essential cmake git pkg-config clang-tidy libass-dev 
 - **FFmpeg** on your `PATH` (or pass `--ffmpeg /path/to/ffmpeg`). Used to convert audio for transcription and to render the video.
 - **A Whisper model** in ggml format (`ggml-*.bin`). The interactive UI lists whisper.cpp's models and can download them for you (see below). Or fetch one with whisper.cpp's download script, e.g. `base.en`:
   ```sh
-  sh build/_deps/whisper-src/models/download-ggml-model.sh base.en
+  sh engine/build/_deps/whisper-src/models/download-ggml-model.sh base.en
   ```
-- **The CMU Pronouncing Dictionary**, copied to `data/cmudict.dict` by the build.
+- **The CMU Pronouncing Dictionary**, copied to `engine/data/cmudict.dict` by the build.
 
 Linux and macOS are supported. Windows is not.
 
 ## Installation
 Build:
 ```sh
-cmake -S . -B build
-cmake --build build
+cmake -S engine -B engine/build
+cmake --build engine/build
 ```
 
 Install rsans-engine to ~/.local/bin (make sure this is on your PATH):
 ```sh
-cmake --install build --prefix ~/.local
+cmake --install engine/build --prefix ~/.local
 ```
 
 ## How to Use
@@ -75,7 +79,7 @@ rsans-engine --ffmpeg /opt/ffmpeg/bin/ffmpeg   # with a specific ffmpeg binary
 
 #### Start screen
 It opens on a start screen with the RSANS title and four options:
-- **New project:** a blank project with default settings: 1080x1920 video on white, standard text sizes and six rhyme colors. When `rsans-engine` is started from the repository folder, the bundled `data/cmudict.dict` is filled in too.
+- **New project:** a blank project with default settings: 1080x1920 video on white, standard text sizes and six rhyme colors. When `rsans-engine` is started from the repository folder (or `engine/`), the bundled `engine/data/cmudict.dict` is filled in too.
 - **Load project:** choose a project file (`.rsans`, or an older `.json` one) with the file browser. Its settings and any transcribed words are loaded; relative paths in it are read from the folder `rsans-engine` was started in, as on the command line.
 - **Credits:** the libraries RSANS is built on.
 - **Quit**
@@ -111,15 +115,15 @@ Press Enter on **Whisper model** to choose from the models whisper.cpp offers. T
 
 Installed models are marked ✓ and the rest show their download size, e.g. `medium.en (1.5 GiB)`; a `~` means the size is estimated. Choosing a model that isn't installed asks first, then downloads it with whisper.cpp's own `download-ggml-model.sh` (using curl or wget). The download runs on the Run tab with progress and can be cancelled; a failed or cancelled download leaves no partial file.
 
-The models and their sizes are read from a whisper.cpp checkout (its `models/download-ggml-model.sh` and `models/README.md`), and models are stored in its `models/` folder, where that script puts them. By default that's the copy CMake downloads to build RSANS (`build/_deps/whisper-src`). To use your own checkout, set it when configuring, or per run with an environment variable:
+The models and their sizes are read from a whisper.cpp checkout (its `models/download-ggml-model.sh` and `models/README.md`), and models are stored in its `models/` folder, where that script puts them. By default that's the copy CMake downloads to build RSANS (`engine/build/_deps/whisper-src`). To use your own checkout, set it when configuring, or per run with an environment variable:
 ```sh
-cmake -S . -B build -DRSANS_WHISPER_CPP_DIR=~/whisper.cpp
+cmake -S engine -B engine/build -DRSANS_WHISPER_CPP_DIR=~/whisper.cpp
 WHISPER_CPP_DIR=~/whisper.cpp rsans-engine
 ```
 or type the folder into **whisper.cpp** under Advanced settings on the Project tab, which is remembered (see below).
 
 #### Settings
-The FFmpeg path and whisper.cpp folder belong to your computer rather than a project, so they aren't saved in the project file, even though they're under Advanced settings on the Project tab. Changing one there saves it to `~/.config/rsans/settings.json` (or `$XDG_CONFIG_HOME/rsans/settings.json`), and it's used every time RSANS starts. Only the settings you change are saved. `--ffmpeg` and `WHISPER_CPP_DIR` still win for the run they're given in, and aren't saved unless you then change that setting in Advanced settings. The pronouncing dictionary in the same section is remembered there too, once it points to a real file: new projects start with it (instead of the bundled `data/cmudict.dict`), and a loaded project that has none gets it filled in. It's also saved in each project, since the command line reads it from there. A missing or damaged settings file just means the defaults are used.
+The FFmpeg path and whisper.cpp folder belong to your computer rather than a project, so they aren't saved in the project file, even though they're under Advanced settings on the Project tab. Changing one there saves it to `~/.config/rsans/settings.json` (or `$XDG_CONFIG_HOME/rsans/settings.json`), and it's used every time RSANS starts. Only the settings you change are saved. `--ffmpeg` and `WHISPER_CPP_DIR` still win for the run they're given in, and aren't saved unless you then change that setting in Advanced settings. The pronouncing dictionary in the same section is remembered there too, once it points to a real file: new projects start with it (instead of the bundled `engine/data/cmudict.dict`), and a loaded project that has none gets it filled in. It's also saved in each project, since the command line reads it from there. A missing or damaged settings file just means the defaults are used.
 
 #### Keys
 | Key | Action |
@@ -220,7 +224,7 @@ A project is a `.rsans` file containing JSON. The interactive UI saves projects 
         "fontSize": 48, "lineHeight": 60
     },
     "model": { "path": "models/ggml-base.en.bin" },
-    "cmudict": "data/cmudict.dict",
+    "cmudict": "engine/data/cmudict.dict",
     "colorSwatch": ["#FF8800", "#00AAFF", "#AA55FF"],
     "tokens": []
 }
@@ -267,13 +271,13 @@ All tests are built as part of the normal build
 
 Run the full test suite:
 ```sh
-cd build
+cd engine/build
 ctest --output-on-failure
 ```
 
 (Optional) Run the test binary directly:
 ```sh
-cd build/tests
+cd engine/build/tests
 ./test_rsans
 ```
 

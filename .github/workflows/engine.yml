@@ -29,20 +29,20 @@ jobs:
 
     - name: Configure CMake
       run: |
-        cmake -B ${{github.workspace}}/build \
+        cmake -S ${{github.workspace}}/engine -B ${{github.workspace}}/engine/build \
           -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} \
           -DCMAKE_CXX_FLAGS="--coverage" \
           -DCMAKE_EXE_LINKER_FLAGS="--coverage"
 
     - name: Build
-      run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
+      run: cmake --build ${{github.workspace}}/engine/build --config ${{env.BUILD_TYPE}}
 
     - name: Test
-      working-directory: ${{github.workspace}}/build
+      working-directory: ${{github.workspace}}/engine/build
       run: ctest -C ${{env.BUILD_TYPE}} --output-on-failure
 
     - name: Generate Coverage
-      working-directory: ${{github.workspace}}/build
+      working-directory: ${{github.workspace}}/engine/build
       run: |
         lcov --capture --directory . --output-file coverage.info \
           --ignore-errors mismatch,inconsistent
@@ -57,5 +57,5 @@ jobs:
       uses: codecov/codecov-action@v5
       with:
         token: ${{ secrets.CODECOV_TOKEN }}
-        files: ${{github.workspace}}/build/coverage.info
+        files: ${{github.workspace}}/engine/build/coverage.info
         fail_ci_if_error: true

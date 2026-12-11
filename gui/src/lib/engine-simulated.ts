@@ -172,6 +172,6 @@ export function sampleProject(): ProjectFile {
   project.layout = { ...project.layout, fontName: "DejaVu Sans", fontPath: "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf" };
   project.audio.path = "samples/county-line.flac";
   project.model.path = "models/ggml-base.en.bin";
-  project.cmudict = "data/cmudict.dict";
+  project.cmudict = "engine/data/cmudict.dict";
   return project;
 }
