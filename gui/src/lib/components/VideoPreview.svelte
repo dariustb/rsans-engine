@@ -116,7 +116,9 @@
       return layout?.fontPath ?? "";
     },
   });
-  const lineHeight = $derived((layout?.fontSize ?? 48) * FONT_HEIGHT);
+  // The project's line height, in video pixels. (The engine doesn't use it yet: it
+  // spaces lines by the font's own height, about this fallback.)
+  const lineHeight = $derived(layout && layout.lineHeight > 0 ? layout.lineHeight : (layout?.fontSize ?? 48) * FONT_HEIGHT);
   const titleHeight = $derived((header?.titleSize ?? 64) * FONT_HEIGHT);
   const headerHeight = $derived(titleHeight + (header?.artistSize ?? 36) * FONT_HEIGHT);
 
