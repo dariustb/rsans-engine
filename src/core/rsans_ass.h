@@ -38,7 +38,7 @@ class Ass {
     std::unique_ptr<ASS_Library, LibraryDeleter> d_library_p;
     std::unique_ptr<ASS_Renderer, RendererDeleter> d_renderer_p;
 
-    int d_fontHeight;
+    int d_lineHeight;  // From one line of lyrics to the next
     double d_topMargin;
     int d_mediaBottom;  // Where the cover ends: the header sits on it and the lyrics start below
     double d_leftMargin;

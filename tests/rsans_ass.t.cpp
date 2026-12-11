@@ -798,3 +798,22 @@ TEST(AssTest, AssConstructorStartsLyricLinesAtMarginGivenNoAlign) {
     // Then
     EXPECT_EQ(posXOf(ass.text(), "LyricText"), 50);
 }
+
+TEST(AssTest, AssConstructorSpacesLinesByLineHeightGivenOne) {
+    // Given: the square cover ends at 1080, so the lyrics start at 1155
+    std::vector<Token> tokens = {
+        {1, "One", 0, 500, 0, 0},
+        {2, "Two", 500, 1000, 1, 0}
+    };
+    ProjectData data = createTestProjectData(tokens, {"#FF0000"});
+    data.layout.lineHeight = 100;
+
+    // When
+    const Ass ass(data);
+    const std::string text = ass.text();
+
+    // Then: the second line, and its highlight, are one line height below the first
+    EXPECT_NE(text.find(",LyricText,,0,0,0,,{\\pos(50,1155)"), std::string::npos);
+    EXPECT_NE(text.find(",LyricText,,0,0,0,,{\\pos(50,1255)"), std::string::npos);
+    EXPECT_NE(text.find(",LyricHighlight_0,,0,0,0,,{\\pos(50,1255)"), std::string::npos);
+}

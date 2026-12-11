@@ -103,7 +103,9 @@ Ass::Ass(const ProjectData& data)
     int mediaWidth  = 0;
     getImageDimensions(d_data.header.media, mediaWidth, mediaHeight);
     
-    d_fontHeight = renderAssHeight(StyleName::LyricText);
+    // The project's line height; validation requires it, but a project that
+    // skipped validation still gets lines spaced by the font's own height
+    d_lineHeight = d_data.layout.lineHeight > 0 ? d_data.layout.lineHeight : renderAssHeight(StyleName::LyricText);
     d_leftMargin = 50.0;  // TODO: Get left & top Margin to project.json instead
     d_mediaBottom = d_data.header.mediaHeight > 0
         ? d_data.header.mediaHeight
@@ -281,7 +283,7 @@ void Ass::buildEvents(std::ostringstream& ss) {
 
     // Build base text as separate dialogues per line with explicit positioning
     for (int idx = 0; idx < d_lineInfo_p->lines.size(); ++idx) {
-        const double lineY = d_topMargin + idx * d_fontHeight;
+        const double lineY = d_topMargin + idx * d_lineHeight;
         const std::string& lineText = d_lineInfo_p->lines.at(idx);
         ss << Dialogue(StyleName::LyricText, Layer::LyricText, VIDEO_START_TIME, audioLengthMs, lineText, lineLeftX(lineText), lineY).toAssLine();
     }
@@ -303,7 +305,7 @@ void Ass::buildHighlights(std::ostringstream& ss) {
 
         const std::string textBeforeToken = lineText.substr(0, tokenCharPos);
         const double tokenX = lineLeftX(lineText) + getStringWidth(textBeforeToken);
-        const double lineY = d_topMargin + (token.lineIndex - d_lineInfo_p->minLineIdx) * d_fontHeight;
+        const double lineY = d_topMargin + (token.lineIndex - d_lineInfo_p->minLineIdx) * d_lineHeight;
 
         const std::string highlightColor = d_data.colorSwatch.at(colorIndex).ass();
         const int borderSize = 1;
