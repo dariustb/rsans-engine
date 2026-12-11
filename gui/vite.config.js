@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 import adapter from "@sveltejs/adapter-static";
 import { sveltekit } from "@sveltejs/kit/vite";
 import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
@@ -17,6 +17,12 @@ export default defineConfig(() => ({
       adapter: adapter({ fallback: "index.html" }),
     }),
   ],
+
+  // Tests run the browser build of Svelte, so runes ($state, $derived, $effect) work
+  resolve: process.env.VITEST ? { conditions: ["browser"] } : undefined,
+  test: {
+    include: ["src/**/*.test.ts"],
+  },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

@@ -23,6 +23,7 @@ Run these from this folder:
 | `npm run tauri dev` | Run the app with hot reload |
 | `npm run tauri build` | Build a release binary and installers |
 | `npm run check` | Type-check the frontend |
+| `npm test` | Run the frontend's unit tests (Vitest); `npm run test:watch` reruns them on changes |
 
 ## Layout
 - `src/`: the SvelteKit frontend, built as a static single-page app
