@@ -16,6 +16,21 @@
   // always the project's own
   let showAllModels = $state(false);
   const chosenModel = $derived(ws.chosenModel);
+
+  // The color picker shows #rrggbb; a project may name its background instead
+  // (an FFmpeg name like "white", the same as the web's for common colors)
+  function pickerColor(color: string): string {
+    if (/^#[0-9a-f]{6}$/i.test(color)) {
+      return color;
+    }
+    const context = document.createElement("canvas").getContext("2d");
+    if (!context) {
+      return "#ffffff";
+    }
+    context.fillStyle = "#ffffff"; // Kept if the name isn't a color the browser knows
+    context.fillStyle = color;
+    return /^#[0-9a-f]{6}$/i.test(context.fillStyle) ? context.fillStyle : "#ffffff";
+  }
   const offeredModels = $derived(ws.models.filter((model) => showAllModels || model.main || model === chosenModel));
 
   const IMAGE = { name: "Images", extensions: ["png", "jpg", "jpeg", "bmp", "gif", "tga"] };
@@ -192,9 +207,25 @@
           {/snippet}
         </Field>
       </div>
-      <Field label="Background" field="video.background" hint="An FFmpeg color name or hex value">
+      <Field label="Background" field="video.background" hint="Behind the lyrics, below the cover">
         {#snippet children({ id, invalid, describedBy })}
-          <input {id} class="input" placeholder={sample.video.background} bind:value={project.video.background} aria-invalid={invalid} aria-describedby={describedBy} />
+          {@const standard = defaultProject().video.background}
+          <div class="flex items-center gap-2">
+            <input
+              {id}
+              type="color"
+              class="h-8 w-11 cursor-default rounded border border-line-strong bg-transparent"
+              aria-invalid={invalid}
+              aria-describedby={describedBy}
+              bind:value={() => pickerColor(project.video.background || standard), (color) => (project.video.background = color)}
+            />
+            <span class="tabular font-mono text-[0.9231rem] text-dim">
+              {project.video.background.startsWith("#") ? project.video.background.toUpperCase() : project.video.background || standard}
+            </span>
+            {#if project.video.background !== standard}
+              <button class="btn ml-auto" onclick={() => (project.video.background = standard)}>Reset</button>
+            {/if}
+          </div>
         {/snippet}
       </Field>
     </section>
