@@ -1524,3 +1524,72 @@ TEST_F(ProjectValidationTest, AcceptsMediaHeightAndOffsetInRange) {
     EXPECT_FALSE(hasErrorFor(errors, "header.mediaHeight"));
     EXPECT_FALSE(hasErrorFor(errors, "header.mediaOffset"));
 }
+
+TEST(ProjectDataTest, ProjectDataConstructorParsesHeaderBackgroundAndWidthGivenThem) {
+    // Given
+    const std::string inputJson = R"({
+        "header": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "title": "T", "titleSize": 64, "artist": "A", "artistSize": 36, "media": "c.png", "background": "#112233", "width": 640},
+        "audio": {"path": "test.wav", "length": 10},
+        "video": {"width": 1080, "height": 1920, "background": "#000000"},
+        "layout": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "fontSize": 48, "lineHeight": 60},
+        "model": {"path": "models/base.bin"},
+        "colorSwatch": [],
+        "tokens": []
+    })";
+
+    // When
+    const ProjectData data(inputJson);
+    const json j = json::parse(data.toJson());
+
+    // Then
+    EXPECT_EQ(data.header.background, "#112233");
+    EXPECT_EQ(data.header.width, 640);
+    EXPECT_EQ(j["header"]["background"], "#112233");
+    EXPECT_EQ(j["header"]["width"], 640);
+}
+
+TEST(ProjectDataTest, ToJsonOmitsHeaderBackgroundAndWidthGivenNone) {
+    // Given
+    const std::string inputJson = R"({
+        "header": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "title": "T", "titleSize": 64, "artist": "A", "artistSize": 36, "media": "c.png"},
+        "audio": {"path": "test.wav", "length": 10},
+        "video": {"width": 1080, "height": 1920, "background": "#000000"},
+        "layout": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "fontSize": 48, "lineHeight": 60},
+        "model": {"path": "models/base.bin"},
+        "colorSwatch": [],
+        "tokens": []
+    })";
+
+    // When
+    const json j = json::parse(ProjectData(inputJson).toJson());
+
+    // Then
+    EXPECT_FALSE(j["header"].contains("background"));
+    EXPECT_FALSE(j["header"].contains("width"));
+}
+
+TEST_F(ProjectValidationTest, ReportsBadHeaderBackgroundAndWidth) {
+    // Given
+    project.header.background = "clay";
+    project.header.width = 1081;
+
+    // When
+    const std::vector<ValidationError> errors = project.validate();
+
+    // Then
+    EXPECT_TRUE(hasErrorFor(errors, "header.background"));
+    EXPECT_TRUE(hasErrorFor(errors, "header.width"));
+}
+
+TEST_F(ProjectValidationTest, AcceptsHeaderBackgroundAndWidthInRange) {
+    // Given
+    project.header.background = "#112233";
+    project.header.width = 1080;
+
+    // When
+    const std::vector<ValidationError> errors = project.validate();
+
+    // Then
+    EXPECT_FALSE(hasErrorFor(errors, "header.background"));
+    EXPECT_FALSE(hasErrorFor(errors, "header.width"));
+}

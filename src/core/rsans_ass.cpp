@@ -229,7 +229,9 @@ void Ass::buildStyles(std::ostringstream& ss) {
     ss << Style(StyleName::HeaderTitle, d_data.header.fontName, d_data.header.titleSize, Alignment::BottomCenter).toAssLine();
     ss << Style(StyleName::HeaderArtist, d_data.header.fontName, d_data.header.artistSize, Alignment::TopCenter).toAssLine();
     ss << Style(StyleName::HeaderBackground, d_data.header.fontName, d_data.header.artistSize,
-    Alignment::TopLeft, Color("#D98B71").ass(), BorderStyle::OpaqueBox).toAssLine(); // TODO: Move header bkgd color to project.json
+    Alignment::TopLeft,
+    Color(d_data.header.background.empty() ? DEFAULT_HEADER_BACKGROUND : d_data.header.background).ass(),
+    BorderStyle::OpaqueBox).toAssLine();
 
     // Highlight styles
     for (int idx = 0; idx < d_data.colorSwatch.size(); idx++) {
@@ -253,10 +255,12 @@ void Ass::buildHeaderLabel(std::ostringstream& ss) {
     const int audioLengthMs = d_data.audio.length * 1000;
     const int centerOfVideoX = d_data.video.width / 2;
     const int bottomOfMediaY = d_mediaBottom;
-    const int padding = 200; // TODO: add padding to project.json instead
+    const int padding = 200;  // Either side of the text together, when the width isn't chosen
+    const int textWidth = std::max(titleWidth, artistWidth);
+    // A chosen width is kept to the text's, so the box never cuts it off
+    const int headerWidth = d_data.header.width > 0 ? std::max(d_data.header.width, textWidth) : textWidth + padding;
     const int headerTopY = bottomOfMediaY - titleHeight;
-    const int headerLeftX = centerOfVideoX - ((std::max(titleWidth, artistWidth) + padding)/2);
-    const int headerWidth = std::max(titleWidth, artistWidth) + padding;
+    const int headerLeftX = centerOfVideoX - headerWidth / 2;
     const int headerHeight = titleHeight + artistHeight;
 
     ss << Dialogue(StyleName::HeaderTitle, Layer::HeaderText, VIDEO_START_TIME, audioLengthMs, d_data.header.title, centerOfVideoX, bottomOfMediaY).toAssLine();

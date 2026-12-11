@@ -24,6 +24,11 @@ export interface ProjectFile {
     // How far the cover is moved up within that height when it's taller, in
     // video pixels. Left out for none.
     mediaOffset?: number;
+    // The header box's color, #RRGGBB. Left out for DEFAULT_HEADER_BACKGROUND.
+    background?: string;
+    // The header box's width in video pixels, centered. Left out to fit the
+    // title and artist with padding. Never narrower than the text.
+    width?: number;
   };
   audio: { path: string; length: number | null };
   video: { width: number; height: number; background: string };
@@ -33,6 +38,9 @@ export interface ProjectFile {
   colorSwatch: string[];
   tokens: Token[];
 }
+
+// The clay header box of projects that don't choose a color, as in the engine
+export const DEFAULT_HEADER_BACKGROUND = "#D98B71";
 
 export interface ValidationError {
   field: string; // Dotted path matching the JSON keys, e.g. "audio.path"
@@ -122,6 +130,16 @@ function checkVisuals(p: ProjectFile, errors: ValidationError[]) {
   }
   if (p.header.mediaOffset !== undefined && p.header.mediaOffset < 0) {
     errors.push({ field: "header.mediaOffset", message: "must not be negative" });
+  }
+  if (p.header.background !== undefined && p.header.background !== "" && !HEX_COLOR.test(p.header.background)) {
+    errors.push({ field: "header.background", message: `must be a #RRGGBB color, got: ${p.header.background}` });
+  }
+  if (p.header.width !== undefined) {
+    if (p.header.width < 0) {
+      errors.push({ field: "header.width", message: "must not be negative" });
+    } else if (p.video.width > 0 && p.header.width > p.video.width) {
+      errors.push({ field: "header.width", message: "must not be more than the video's width" });
+    }
   }
   checkPositive(errors, "video.width", p.video.width);
   checkEven(errors, "video.width", p.video.width);

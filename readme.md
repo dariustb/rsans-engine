@@ -203,7 +203,7 @@ rsans --json analyze -i project.rsans -o out.rsans
 `full` reports the steps in turn. Progress restarts from 0 for each.
 
 ## Project File
-A project is a `.rsans` file containing JSON. The interactive UI saves projects with this extension; the command line reads and writes any file name (older `.json` projects work everywhere). Every field shown below is required except `cmudict`, and `header.mediaHeight` and `header.mediaOffset` (not shown) are optional too, though a required path can be an empty string until a step needs it. A missing field or a wrong type stops the project being read, with an error saying where (`Invalid project file: (/header) key 'title' not found`). Fields RSANS doesn't know about are ignored, and aren't kept when it writes a project. A minimal one, before `analyze` has been run:
+A project is a `.rsans` file containing JSON. The interactive UI saves projects with this extension; the command line reads and writes any file name (older `.json` projects work everywhere). Every field shown below is required except `cmudict`, and `header.mediaHeight`, `header.mediaOffset`, `header.background` and `header.width` (not shown) are optional too, though a required path can be an empty string until a step needs it. A missing field or a wrong type stops the project being read, with an error saying where (`Invalid project file: (/header) key 'title' not found`). Fields RSANS doesn't know about are ignored, and aren't kept when it writes a project. A minimal one, before `analyze` has been run:
 ```json
 {
     "header": {
@@ -231,6 +231,8 @@ A project is a `.rsans` file containing JSON. The interactive UI saves projects 
 | `header.media` | Required cover image: PNG, JPEG, BMP, GIF or TGA (not video) |
 | `header.mediaHeight` | Optional. Where the cover ends and the lyrics begin, in video pixels from the top: the cover is cut off there and the header sits on it. Leave it out, or set it to 0, for the cover's own height when it fills the width. The GUI sets it when you drag the border in the preview |
 | `header.mediaOffset` | Optional. When the cover is taller than `header.mediaHeight`, how far it's moved up, in video pixels; never further than its bottom meeting the border. Leave it out, or set it to 0, to show its top. The GUI sets it when you drag the cover in the preview |
+| `header.background` | Optional. The header box's `#RRGGBB` color. Leave it out for the default clay, `#D98B71` |
+| `header.width` | Optional. The header box's width in video pixels; it stays centered and is never narrower than the title and artist. Leave it out, or set it to 0, to fit the text with 100 pixels either side. The GUI sets it when you drag the header's sides in the preview |
 | `header.fontName`, `layout.fontName` | Required font family names, as the font itself names them (e.g. `DejaVu Sans`) |
 | `header.fontPath`, `layout.fontPath` | Required font files, installed or not, in any folder |
 | `audio.path` | Required. WAV, FLAC, OGG, Opus, MP3 or AIFF (the formats libsndfile reads). AAC/M4A is not supported; convert it first, e.g. `ffmpeg -i song.m4a song.flac` |

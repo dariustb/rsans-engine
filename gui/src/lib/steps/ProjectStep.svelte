@@ -4,7 +4,7 @@
   import Icon from "#lib/components/Icon.svelte";
   import PathInput from "#lib/components/PathInput.svelte";
   import { sampleProject } from "#lib/engine-simulated.ts";
-  import { defaultProject, type ProjectFile } from "#lib/project.ts";
+  import { DEFAULT_HEADER_BACKGROUND, defaultProject, type ProjectFile } from "#lib/project.ts";
   import { modelLabel, ws } from "#lib/workspace.svelte.ts";
 
   const project = $derived(ws.project as ProjectFile);
@@ -65,6 +65,27 @@
         {/snippet}
       </Field>
     </div>
+    <Field label="Header color" field="header.background" hint="The box behind the title and artist">
+      {#snippet children({ id, invalid, describedBy })}
+        <div class="flex items-center gap-2">
+          <input
+            {id}
+            type="color"
+            class="h-8 w-11 cursor-default rounded border border-line-strong bg-transparent"
+            aria-invalid={invalid}
+            aria-describedby={describedBy}
+            bind:value={
+              () => project.header.background || DEFAULT_HEADER_BACKGROUND,
+              (color) => (project.header.background = color)
+            }
+          />
+          <span class="tabular font-mono text-[0.9231rem] text-dim">{(project.header.background || DEFAULT_HEADER_BACKGROUND).toUpperCase()}</span>
+          {#if project.header.background}
+            <button class="btn ml-auto" onclick={() => delete project.header.background}>Reset</button>
+          {/if}
+        </div>
+      {/snippet}
+    </Field>
   </section>
 
   <div class="grid content-start gap-3">

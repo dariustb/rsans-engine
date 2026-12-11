@@ -2,7 +2,7 @@
   import { invoke, isTauri } from "@tauri-apps/api/core";
   import { fonts, loadPreviewFont } from "#lib/fonts.svelte.ts";
   import { ws } from "#lib/workspace.svelte.ts";
-  import { groupColor, type Token } from "#lib/project.ts";
+  import { DEFAULT_HEADER_BACKGROUND, groupColor, type Token } from "#lib/project.ts";
 
   // Lays the frame out in video pixels and scales it to fit, using the same
   // positions as the engine's subtitles (rsans_ass.cpp). Text is measured by
@@ -118,6 +118,25 @@
   });
   const lineHeight = $derived((layout?.fontSize ?? 48) * FONT_HEIGHT);
   const titleHeight = $derived((header?.titleSize ?? 64) * FONT_HEIGHT);
+  const headerHeight = $derived(titleHeight + (header?.artistSize ?? 36) * FONT_HEIGHT);
+
+  // The header box: fitted to its text with padding either side, or as wide as
+  // chosen, and never narrower than the text. It stays centered.
+  let headerTextWidth = $state(0);
+  const fittedHeaderWidth = $derived(headerTextWidth + 2 * HEADER_PADDING);
+  const headerWidth = $derived(header?.width ? Math.max(header.width, headerTextWidth) : fittedHeaderWidth);
+
+  function setHeaderWidth(value: number) {
+    if (!ws.project) {
+      return;
+    }
+    const clamped = Math.round(Math.min(width, Math.max(Math.ceil(headerTextWidth), value)));
+    if (Math.abs(clamped - fittedHeaderWidth) * scale <= SNAP_PX) {
+      delete ws.project.header.width; // Fits the text again as it changes
+    } else {
+      ws.project.header.width = clamped;
+    }
+  }
 
   // The border between the cover and the lyrics. The header sits on it, the
   // cover is cut off at it and the lyrics start below it, as in the video.
@@ -161,24 +180,32 @@
   }
 
   let frame = $state<HTMLDivElement>();
-  let dragging = $state<"border" | "cover" | null>(null);
-  let grabY = 0; // Where it was grabbed, in video pixels, so nothing jumps to the pointer
-  let grabValue = 0; // The border or offset then
+  type Draggable = "border" | "cover" | "header-left" | "header-right";
+  let dragging = $state<Draggable | null>(null);
+  let grabX = 0; // Where it was grabbed, in video pixels, so nothing jumps to the pointer
+  let grabY = 0;
+  let grabValue = 0; // The border, offset or header width then
+
+  function pointerX(event: PointerEvent): number {
+    const left = frame?.getBoundingClientRect().left ?? 0;
+    return (event.clientX - left) / scale;
+  }
 
   function pointerY(event: PointerEvent): number {
     const top = frame?.getBoundingClientRect().top ?? 0;
     return (event.clientY - top) / scale;
   }
 
-  function startDrag(event: PointerEvent, what: "border" | "cover") {
+  function startDrag(event: PointerEvent, what: Draggable) {
     if (event.button !== 0 || !scale) {
       return;
     }
     event.preventDefault();
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     (event.currentTarget as HTMLElement).focus();
+    grabX = pointerX(event);
     grabY = pointerY(event);
-    grabValue = what === "border" ? mediaBottom : mediaOffset;
+    grabValue = { border: mediaBottom, cover: mediaOffset, "header-left": headerWidth, "header-right": headerWidth }[what];
     dragging = what;
   }
 
@@ -188,6 +215,23 @@
       setMediaBottom(grabValue + moved);
     } else if (dragging === "cover") {
       setMediaOffset(grabValue - moved); // Dragging down shows more of the top
+    } else if (dragging) {
+      // Both sides move, so the box stays centered: it grows twice what the edge moves
+      const outward = (pointerX(event) - grabX) * (dragging === "header-right" ? 1 : -1);
+      setHeaderWidth(grabValue + 2 * outward);
+    }
+  }
+
+  function onHeaderEdgeKeydown(event: KeyboardEvent, side: "left" | "right") {
+    const step = event.shiftKey ? 50 : 10;
+    const outward = side === "right" ? "ArrowRight" : "ArrowLeft";
+    const inward = side === "right" ? "ArrowLeft" : "ArrowRight";
+    if (event.key === outward || event.key === inward) {
+      event.preventDefault();
+      setHeaderWidth(headerWidth + (event.key === outward ? 2 * step : -2 * step));
+    } else if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault();
+      setHeaderWidth(fittedHeaderWidth);
     }
   }
 
@@ -270,14 +314,18 @@
             {/if}
 
             <div
-              class="absolute left-1/2 -translate-x-1/2 whitespace-nowrap bg-accent text-center text-black"
+              class="absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-center text-black"
               style:top="{mediaBottom - titleHeight}px"
-              style:padding="0 {HEADER_PADDING}px"
+              style:width="{headerWidth}px"
+              style:background={header?.background || DEFAULT_HEADER_BACKGROUND}
               style:font-family={headerFont.family}
               style:font-weight={headerFont.weight}
             >
-              <div style:font-size="{header?.titleSize}px" style:line-height={FONT_HEIGHT}>{header?.title || "Title"}</div>
-              <div style:font-size="{header?.artistSize}px" style:line-height={FONT_HEIGHT}>{header?.artist || "Artist"}</div>
+              <!-- Measured, for the width that fits the text -->
+              <div class="inline-block" bind:clientWidth={headerTextWidth}>
+                <div style:font-size="{header?.titleSize}px" style:line-height={FONT_HEIGHT}>{header?.title || "Title"}</div>
+                <div style:font-size="{header?.artistSize}px" style:line-height={FONT_HEIGHT}>{header?.artist || "Artist"}</div>
+              </div>
             </div>
 
             <div
@@ -320,6 +368,35 @@
         {/if}
 
         {#if ws.project && scale}
+          {#each ["left", "right"] as const as side (side)}
+            <div
+              role="slider"
+              tabindex="0"
+              aria-label="Width of the header, from its {side} edge"
+              aria-orientation="horizontal"
+              aria-valuemin={Math.ceil(headerTextWidth)}
+              aria-valuemax={width}
+              aria-valuenow={Math.round(headerWidth)}
+              aria-valuetext="{Math.round(headerWidth)} pixels wide{header?.width ? '' : ', fitted to the text'}"
+              title="Drag to widen or narrow the header. Double-click to fit it to the text."
+              class="group absolute w-3 -translate-x-1/2 cursor-col-resize touch-none focus:outline-none"
+              style:left="{(width / 2 + (side === 'right' ? 1 : -1) * (headerWidth / 2)) * scale}px"
+              style:top="{(mediaBottom - titleHeight) * scale}px"
+              style:height="{headerHeight * scale}px"
+              onpointerdown={(event) => startDrag(event, side === "left" ? "header-left" : "header-right")}
+              onpointermove={drag}
+              onpointerup={() => (dragging = null)}
+              onpointercancel={() => (dragging = null)}
+              ondblclick={() => setHeaderWidth(fittedHeaderWidth)}
+              onkeydown={(event) => onHeaderEdgeKeydown(event, side)}
+            >
+              <div
+                class="pointer-events-none absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-white ring-1 ring-black/50 transition-opacity
+                  {dragging === `header-${side}` ? 'opacity-100' : 'opacity-0 group-hover:opacity-70 group-focus-visible:opacity-100'}"
+              ></div>
+            </div>
+          {/each}
+
           <!-- Outside the scaled frame, so they stay easy to grab however small the preview is.
                The border comes last, to be on top where the two meet. -->
           <div

@@ -687,3 +687,69 @@ TEST(AssTest, AssConstructorPlacesHeaderAtCoverBottomGivenNoMediaHeight) {
     // Then: the square cover fills the 1080 width, so ends at 1080
     EXPECT_NE(ass.text().find(",HeaderTitle,,0,0,0,,{\\pos(540,1080)"), std::string::npos);
 }
+
+TEST(AssTest, AssConstructorColorsHeaderBackgroundGivenOne) {
+    // Given
+    std::vector<Token> tokens = {
+        {1, "test", 0, 100, 0, std::nullopt}
+    };
+    ProjectData data = createTestProjectData(tokens);
+    data.header.background = "#112233";
+
+    // When
+    const Ass ass(data);
+    const std::string text = ass.text();
+
+    // Then: ASS colors are blue, green, red
+    const std::size_t style = text.find("Style: HeaderBackground,");
+    ASSERT_NE(style, std::string::npos);
+    EXPECT_NE(text.substr(style, text.find('\n', style) - style).find("&H00332211"), std::string::npos);
+}
+
+TEST(AssTest, AssConstructorUsesDefaultHeaderBackgroundGivenNone) {
+    // Given
+    std::vector<Token> tokens = {
+        {1, "test", 0, 100, 0, std::nullopt}
+    };
+    const ProjectData data = createTestProjectData(tokens);
+
+    // When
+    const Ass ass(data);
+    const std::string text = ass.text();
+
+    // Then: #D98B71
+    const std::size_t style = text.find("Style: HeaderBackground,");
+    ASSERT_NE(style, std::string::npos);
+    EXPECT_NE(text.substr(style, text.find('\n', style) - style).find("&H00718BD9"), std::string::npos);
+}
+
+TEST(AssTest, AssConstructorCentersHeaderOfChosenWidthGivenOne) {
+    // Given
+    std::vector<Token> tokens = {
+        {1, "test", 0, 100, 0, std::nullopt}
+    };
+    ProjectData data = createTestProjectData(tokens);
+    data.header.width = 800;
+
+    // When
+    const Ass ass(data);
+
+    // Then: 800 wide, from 140 to 940 across the 1080 video
+    EXPECT_NE(ass.text().find("{\\pos(140,"), std::string::npos);
+    EXPECT_NE(ass.text().find("m 0 0 l 800 0 800 "), std::string::npos);
+}
+
+TEST(AssTest, AssConstructorKeepsHeaderAsWideAsTextGivenNarrowerWidth) {
+    // Given
+    std::vector<Token> tokens = {
+        {1, "test", 0, 100, 0, std::nullopt}
+    };
+    ProjectData data = createTestProjectData(tokens);
+    data.header.width = 10;
+
+    // When
+    const Ass ass(data);
+
+    // Then
+    EXPECT_EQ(ass.text().find("m 0 0 l 10 0 "), std::string::npos);
+}

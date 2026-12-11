@@ -43,6 +43,9 @@ struct ValidationError {
     std::string message;
 };
 
+// The clay header box of projects that don't choose a color
+inline const std::string DEFAULT_HEADER_BACKGROUND = "#D98B71";
+
 struct ProjectData {
     struct HeaderData {
         std::string fontName;
@@ -58,6 +61,11 @@ struct ProjectData {
         // How far the cover is moved up within that height, in video pixels,
         // when it's taller. Limited to its bottom meeting the border.
         int mediaOffset = 0;
+        // The header box's color, #RRGGBB. Empty for the default, DEFAULT_HEADER_BACKGROUND.
+        std::string background;
+        // The header box's width in video pixels, centered. 0 fits it to the
+        // title and artist with padding. Never narrower than the text.
+        int width = 0;
     } header;
 
     struct AudioData {

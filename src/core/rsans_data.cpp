@@ -134,6 +134,12 @@ ProjectData::ProjectData(const std::string& jsonContent) {
         if (headerJson.contains("mediaOffset") && !headerJson.at("mediaOffset").is_null()) {
             header.mediaOffset = headerJson.at("mediaOffset").get<int>();
         }
+        if (headerJson.contains("background") && !headerJson.at("background").is_null()) {
+            header.background = headerJson.at("background").get<std::string>();
+        }
+        if (headerJson.contains("width") && !headerJson.at("width").is_null()) {
+            header.width = headerJson.at("width").get<int>();
+        }
 
         const json& audioJson = j.at("audio");
         audio.path = audioJson.at("path").get<std::string>();
@@ -199,6 +205,12 @@ std::string ProjectData::toJson() const {
     }
     if (header.mediaOffset != 0) {
         j["header"]["mediaOffset"] = header.mediaOffset;
+    }
+    if (!header.background.empty()) {
+        j["header"]["background"] = header.background;
+    }
+    if (header.width != 0) {
+        j["header"]["width"] = header.width;
     }
 
     j["audio"]["path"] = audio.path;
@@ -308,6 +320,14 @@ void checkHeader(const ProjectData& p, Validator& v) {
     }
     if (p.header.mediaOffset < 0) {
         v.addError("header.mediaOffset", "must not be negative");
+    }
+    if (!p.header.background.empty() && !isHexColor(p.header.background)) {
+        v.addError("header.background", "must be a #RRGGBB color, got: " + p.header.background);
+    }
+    if (p.header.width < 0) {
+        v.addError("header.width", "must not be negative");
+    } else if (p.video.width > 0 && p.header.width > p.video.width) {
+        v.addError("header.width", "must not be more than the video's width");
     }
 }
 
