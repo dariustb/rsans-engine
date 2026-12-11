@@ -939,3 +939,138 @@ TEST(AssTest, AssConstructorOpensOnTheFirstLinesGivenUntimedLyrics) {
     EXPECT_NE(ass.text().find("{\\pos(50,1155)\\clip(0,1155,1080,1815)\\q2}w0"), std::string::npos) << ass.text();
     EXPECT_EQ(ass.text().find("\\move("), std::string::npos);
 }
+
+namespace {
+
+// The y of the \pos in the dialogue line that contains needle
+int posYOf(const std::string& text, const std::string& needle) {
+    const std::size_t at = text.find(needle);
+    if (at == std::string::npos) {
+        ADD_FAILURE() << "No dialogue contains " << needle;
+        return -1;
+    }
+    const std::size_t lineStart = text.rfind('\n', at) + 1;
+    const std::size_t pos = text.find("\\pos(", lineStart);
+    return std::stoi(text.substr(text.find(',', pos) + 1));
+}
+
+// The width of the header background's box
+int headerBoxWidth(const std::string& text) {
+    const std::size_t box = text.find(",HeaderBackground,");
+    const std::size_t shape = text.find("m 0 0 l ", box);
+    return std::stoi(text.substr(shape + 8));
+}
+
+} // namespace
+
+TEST(AssTest, AssConstructorSpacesLinesByFontHeightGivenNoLineHeight) {
+    // Given: a project that skipped validation, with no line height
+    std::vector<Token> tokens = {
+        {1, "One", 0, 500, 0, std::nullopt},
+        {2, "Two", 500, 1000, 1, 0}
+    };
+    ProjectData data = createTestProjectData(tokens, {"#FF0000"});
+    data.layout.lineHeight = 0;
+
+    // When
+    const Ass ass(data);
+    const std::string text = ass.text();
+
+    // Then: the second line, and its highlight, are about one (scaled 48 → 56)
+    // font height below the first, rather than on top of it
+    const int firstY = posYOf(text, ",LyricText,,0,0,0,,{\\pos(50,");
+    const int secondY = posYOf(text, "}Two");
+    EXPECT_EQ(firstY, 1155);
+    EXPECT_GE(secondY - firstY, 50) << text;
+    EXPECT_LE(secondY - firstY, 80) << text;
+    EXPECT_EQ(posYOf(text, ",LyricHighlight_0,"), secondY);
+}
+
+TEST(AssTest, AssConstructorSizesHeaderBoxByTitleAdvanceWidth) {
+    // Given: a title wider than the artist; DejaVu Sans Mono advances
+    // 1233/2048 em a letter, and libass draws the title's em at its 64
+    std::vector<Token> tokens = {
+        {1, "test", 0, 100, 0, std::nullopt}
+    };
+    ProjectData data = createTestProjectData(tokens);
+    data.header.title = "WWWW";
+    data.header.artist = "W";
+
+    // When
+    const Ass ass(data);
+
+    // Then: 4 × 38.5 = 154 of text in the title's size (the lyrics' 48 would
+    // give 116), plus 200 padding
+    EXPECT_NEAR(headerBoxWidth(ass.text()), 354, 2) << ass.text();
+}
+
+TEST(AssTest, AssConstructorCountsTrailingSpacesInHeaderWidth) {
+    // Given: the same title, once with a trailing space
+    std::vector<Token> tokens = {
+        {1, "test", 0, 100, 0, std::nullopt}
+    };
+    ProjectData plain = createTestProjectData(tokens);
+    plain.header.title = "WWWW";
+    plain.header.artist = "W";
+    ProjectData spaced = plain;
+    spaced.header.title = "WWWW ";
+
+    // When
+    const int plainWidth = headerBoxWidth(Ass(plain).text());
+    const int spacedWidth = headerBoxWidth(Ass(spaced).text());
+
+    // Then: the space advances one more letter, as in the browser
+    EXPECT_NEAR(spacedWidth - plainWidth, 38, 2);
+}
+
+TEST(AssTest, AssConstructorPlacesHighlightOnItsLineGivenGapInLineIndices) {
+    // Given: a rhymed word on line 5, with no words on lines 1 to 4
+    std::vector<Token> tokens = {
+        {1, "first",  0,   500,  0, std::nullopt},
+        {2, "second", 500, 1000, 5, 0}
+    };
+    const ProjectData data = createTestProjectData(tokens, {"#FF0000"});
+
+    // When
+    const Ass ass(data);
+    const std::string text = ass.text();
+
+    // Then: it's the second line shown, one line height down, and so is its highlight
+    EXPECT_EQ(posYOf(text, ",LyricText,,0,0,0,,{\\pos(50,1215)\\q2}second"), 1215) << text;
+    EXPECT_EQ(posYOf(text, ",LyricHighlight_0,"), 1215) << text;
+}
+
+TEST(AssTest, AssConstructorScrollsLinesStartingTogetherAsOneStep) {
+    // Given: the fifth and sixth lines both start at 2s
+    std::vector<Token> tokens = twentyLines();
+    tokens.at(5).startMs = 2000;
+    tokens.at(5).endMs = 2400;
+    const ProjectData data = createTestProjectData(tokens);
+
+    // When
+    const Ass ass(data);
+    const std::string text = ass.text();
+
+    // Then: at 2s the lyrics slide up two lines at once, and hold until the
+    // seventh line at 3s
+    EXPECT_NE(text.find("0:00:02.00,0:00:03.00,LyricText,,0,0,0,,{\\move(50,1155,50,1035,0,300)\\clip(0,1155,1080,1815)\\q2}w0"),
+              std::string::npos) << text;
+    EXPECT_EQ(text.find("0:00:02.50,"), std::string::npos) << text;
+}
+
+TEST(AssTest, AssConstructorKeepsLineGivenLeadingEmptyWord) {
+    // Given: the first line's only word is empty
+    std::vector<Token> tokens = {
+        {1, "",    0,   500,  0, std::nullopt},
+        {2, "two", 500, 1000, 1, 0}
+    };
+    const ProjectData data = createTestProjectData(tokens, {"#FF0000"});
+
+    // When
+    const Ass ass(data);
+    const std::string text = ass.text();
+
+    // Then: the empty line still takes its place, so "two" is on the second
+    EXPECT_EQ(posYOf(text, "}two"), 1215) << text;
+    EXPECT_EQ(posYOf(text, ",LyricHighlight_0,"), 1215) << text;
+}
