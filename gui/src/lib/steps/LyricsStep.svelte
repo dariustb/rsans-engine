@@ -9,7 +9,7 @@
 {#if ws.tokens.length === 0}
   <NoWords />
 {:else}
-  <div class="px-3">
+  <div class="flex min-h-full flex-col px-3">
     <LyricSheet mode="lyrics" {onedit} />
   </div>
 {/if}
