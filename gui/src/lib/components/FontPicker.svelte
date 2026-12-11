@@ -40,10 +40,11 @@
 
 <Field label="{label} font" field="{field}.fontName">
   {#snippet children({ id, invalid, describedBy })}
+    <!-- The font and its style share the row 2:1; the font has it all when there's no style to choose -->
     <div class="flex items-center gap-1.5">
       <select
         {id}
-        class="input min-w-0 flex-1"
+        class="input w-auto! min-w-0 flex-[2_1_0%]"
         value={shownFamily}
         disabled={fonts.families.length === 0}
         aria-invalid={invalid}
@@ -61,7 +62,7 @@
       </select>
       {#if styles.length > 1}
         <select
-          class="input w-auto! min-w-0 flex-[0_1_15rem]"
+          class="input w-auto! min-w-0 flex-[1_1_0%]"
           aria-label="{label} font style"
           value={current?.name}
           onchange={(event) => {
