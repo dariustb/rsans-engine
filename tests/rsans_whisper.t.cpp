@@ -339,6 +339,21 @@ TEST(WhisperTest, ExtractTokensFromAudioThrowsCancelledGivenCancelAlreadyRequest
     std::filesystem::remove(audioPath);
 }
 
+TEST(WhisperTest, ExtractTokensFromAudioReportsLoadingStageGivenFailedModelLoad) {
+    // Given
+    const std::string audioPath = writeTestWav("rsans_test_stage.wav", 1, 16000);
+    std::vector<std::string> stages;
+    const StageHandler onStage = [&](const std::string& stage) { stages.push_back(stage); };
+
+    // When
+    EXPECT_THROW(extractTokensFromAudio(audioPath, "/nonexistent/model.bin", {}, {}, nullptr, onStage),
+                 std::runtime_error);
+
+    // Then: it got as far as loading, but never started transcribing
+    EXPECT_EQ(stages, std::vector<std::string>{"loading-model"});
+    std::filesystem::remove(audioPath);
+}
+
 TEST(WhisperTest, ExtractTokensFromAudioDoesNotReportProgressGivenFailedModelLoad) {
     // Given
     const std::string audioPath = writeTestWav("rsans_test_progress.wav", 1, 16000);

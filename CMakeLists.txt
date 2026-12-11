@@ -39,14 +39,14 @@ file(COPY ${cmudict_SOURCE_DIR}/LICENSE
 
 include(CTest)
 
-add_subdirectory(src)
+add_subdirectory(engine)
 add_subdirectory(tests)
 
 # Run clang-tidy on project targets only (not on fetched dependencies)
-set_target_properties(rsans rsans_cli rsans_core rsans_io rsans_tui test_rsans
+set_target_properties(rsans-engine rsans_cli rsans_core rsans_io rsans_tui test_rsans
     PROPERTIES CXX_CLANG_TIDY "clang-tidy"
 )
 
-install(TARGETS rsans
+install(TARGETS rsans-engine
     RUNTIME DESTINATION bin
 )

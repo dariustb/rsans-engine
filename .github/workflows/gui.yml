@@ -1,0 +1,66 @@
+name: GUI
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  gui-test:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          libass-dev libsndfile1-dev pkg-config fonts-dejavu-core \
+          libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
+          libayatana-appindicator3-dev librsvg2-dev
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+        cache-dependency-path: gui/package-lock.json
+
+    - name: Set up Rust
+      uses: dtolnay/rust-toolchain@stable
+
+    - name: Cache Rust build
+      uses: Swatinem/rust-cache@v2
+      with:
+        workspaces: gui/src-tauri
+
+    # The Rust tests run the engine, and the app bundles it, so build it first.
+    # Configuring also copies the pronouncing dictionary to data/.
+    - name: Build engine
+      run: |
+        cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=Release
+        cmake --build ${{github.workspace}}/build --target rsans-engine
+
+    - name: Install frontend packages
+      working-directory: gui
+      run: npm ci
+
+    - name: Type-check frontend
+      working-directory: gui
+      run: npm run check
+
+    - name: Test frontend
+      working-directory: gui
+      run: npm test
+
+    # Tauri embeds the built frontend, so the Rust crate needs it to compile
+    - name: Build frontend
+      working-directory: gui
+      run: npm run build
+
+    - name: Test backend
+      working-directory: gui/src-tauri
+      run: cargo test

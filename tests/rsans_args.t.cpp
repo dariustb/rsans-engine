@@ -7,7 +7,7 @@
 
 namespace {
 
-// Builds a mutable argv from strings, with "rsans" as the program name
+// Builds a mutable argv from strings, with "rsans-engine" as the program name
 class Argv {
   private:
     std::vector<std::string> d_args;
@@ -15,7 +15,7 @@ class Argv {
 
   public:
     explicit Argv(std::vector<std::string> args) : d_args(std::move(args)) {
-        d_args.insert(d_args.begin(), "rsans");
+        d_args.insert(d_args.begin(), "rsans-engine");
         for (std::string& arg : d_args) {
             d_pointers.push_back(arg.data());
         }
@@ -111,4 +111,21 @@ TEST(ArgsTest, HelpTextDescribesStepsInPlainWords) {
     EXPECT_NE(help.find("Transcribe the audio into timed words"), std::string::npos) << help;
     EXPECT_EQ(help.find("JSON"), std::string::npos) << help;
     EXPECT_EQ(help.find("tokens"), std::string::npos) << help;
+}
+
+TEST(ArgsTest, ParseArgsRecordsJsonFlag) {
+    Argv given({"--json", "rhyme", "-i", "in.rsans", "-o", "out.rsans"});
+    EXPECT_TRUE(parseArgs(given.argc(), given.argv(), false).json);
+
+    Argv none({"rhyme", "-i", "in.rsans", "-o", "out.rsans"});
+    EXPECT_FALSE(parseArgs(none.argc(), none.argv(), false).json);
+}
+
+TEST(ArgsTest, ParseArgsRunsValidateGivenSubcommand) {
+    Argv args({"validate", "-i", "in.rsans"});
+
+    const Args result = parseArgs(args.argc(), args.argv(), false);
+
+    EXPECT_EQ(result.command, CommandType::Validate);
+    EXPECT_EQ(result.validate.input, "in.rsans");
 }

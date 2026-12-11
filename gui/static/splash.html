@@ -1,0 +1,110 @@
+<!doctype html>
+<!--
+  Shown in its own small window while the app starts, so nothing half-loaded
+  is ever seen. Plain HTML with its styles inline, so it's drawn at once. The
+  colors are the app's (src/app.css). The backend gives it the app's version
+  as window.__RSANS_VERSION__ (open_splash in src-tauri/src/lib.rs).
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>RSANS</title>
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: #141518;
+        color: #ebe9e4;
+        font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans", Ubuntu, Cantarell, sans-serif;
+        font-size: 15px;
+        cursor: default;
+        user-select: none;
+      }
+
+      body {
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 1.6rem;
+        padding: 0 2.6rem;
+        border: 1px solid #2d3036;
+      }
+
+      .name {
+        margin: 0;
+        font-size: 2.6rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+      }
+
+      .about {
+        margin: 0.35rem 0 0;
+        color: #a9aaa8;
+      }
+
+      /* A short bar gliding along a track: starting up, with no promise of how long */
+      .track {
+        position: relative;
+        height: 3px;
+        overflow: hidden;
+        border-radius: 2px;
+        background: #25282d;
+      }
+
+      .track::after {
+        content: "";
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 30%;
+        border-radius: 2px;
+        background: #d98b71;
+        animation: glide 1.3s ease-in-out infinite;
+      }
+
+      @keyframes glide {
+        from {
+          transform: translateX(-100%);
+        }
+        to {
+          transform: translateX(340%);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .track::after {
+          width: 100%;
+          animation: none;
+          opacity: 0.5;
+        }
+      }
+
+      .status {
+        display: flex;
+        justify-content: space-between;
+        margin: -0.9rem 0 0;
+        color: #8b8d8f;
+        font-size: 0.85rem;
+      }
+
+      .version {
+        font-variant-numeric: tabular-nums;
+      }
+    </style>
+  </head>
+  <body>
+    <div>
+      <h1 class="name">RSANS</h1>
+      <p class="about">Because rhyme schemes are not simple</p>
+    </div>
+    <div class="track" role="progressbar" aria-label="Starting"></div>
+    <p class="status"><span>Starting…</span><span class="version" id="version"></span></p>
+    <script>
+      if (window.__RSANS_VERSION__) {
+        document.getElementById("version").textContent = "Version " + window.__RSANS_VERSION__;
+      }
+    </script>
+  </body>
+</html>

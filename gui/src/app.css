@@ -1,0 +1,193 @@
+@import "tailwindcss";
+
+@theme {
+  --color-base: #141518;
+  --color-panel: #1b1d21;
+  --color-raised: #25282d;
+  --color-hover: #2e3137;
+  --color-line: #2d3036;
+  --color-line-strong: #43474f;
+  --color-fg: #ebe9e4;
+  --color-dim: #a9aaa8;
+  --color-faint: #8b8d8f;
+  /* The clay of the header box in rendered videos */
+  --color-accent: #d98b71;
+  --color-accent-strong: #eba88f;
+  --color-on-accent: #24130c;
+  --color-ok: #84c596;
+  --color-warn: #e5b960;
+  --color-bad: #ef8a82;
+  --color-bad-line: #906566;
+  /* Keyboard focus and the box being edited: blue, so it can't be mistaken for an error */
+  --color-focus: #6ea8e0;
+  --font-sans: system-ui, -apple-system, "Segoe UI", "Noto Sans", Ubuntu, Cantarell, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "DejaVu Sans Mono", "Liberation Mono", monospace;
+}
+
+/* A fine grain over the darkest background: white noise drawn by an SVG filter
+   and tiled. It lightens what's under it a little, so it goes over a slightly
+   darker color that, with the grain, averages out to --color-base. */
+:root {
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0.2 0 0 0 -0.07'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23n)'/%3E%3C/svg%3E");
+  --grain-under: #0e0f12;
+
+  /* A soft mesh of pink and blue glowing through the grain: a pink glow at the
+     top left and a blue one low on the right, with fainter ones in the other
+     corners, all kept clear of the bars at the bottom that would hide them. Pinned to the window, so it runs on unbroken behind every
+     panel that shows the grain. */
+  --glow-pink: 236 102 170;
+  --glow-blue: 84 132 255;
+  /* The glow's pink, deep enough for white text, for main buttons */
+  --button-pink: #c44086;
+  --button-pink-hover: #c8428a; /* Lighter, still about 4.5:1 */
+  --grain-layers:
+    var(--grain),
+    radial-gradient(55% 60% at 10% 12%, rgb(var(--glow-pink) / 0.14), transparent 70%),
+    radial-gradient(55% 60% at 90% 72%, rgb(var(--glow-blue) / 0.18), transparent 70%),
+    radial-gradient(40% 45% at 85% 10%, rgb(var(--glow-blue) / 0.08), transparent 70%),
+    radial-gradient(40% 40% at 22% 78%, rgb(var(--glow-pink) / 0.07), transparent 70%);
+  --grain-sizes: 200px 200px, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+}
+
+/* The darkest background with its grain, for the large areas of the workspace.
+   Text boxes and logs stay flat, so the grain never sits behind text. */
+@utility bg-grain {
+  background-color: var(--grain-under);
+  background-image: var(--grain-layers);
+  background-size: var(--grain-sizes);
+  background-attachment: fixed;
+}
+
+/* Cards that sit on the grain, as frosted glass: the panel color, partly
+   see-through, over the grain and glow blurred into a soft wash, with a faint
+   light along the top edge. The text boxes in them stay solid. */
+@utility bg-card {
+  background-color: color-mix(in srgb, var(--color-panel) 40%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+    background-color: var(--grain-under);
+    background-image: var(--grain-layers);
+    background-size: var(--grain-sizes);
+    background-attachment: fixed;
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    /* Every size in the app is relative to this one, so it all scales together */
+    font-size: 16px;
+    color-scheme: dark;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 1px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-line-strong);
+    border: 2px solid transparent;
+    background-clip: content-box;
+    border-radius: 6px;
+  }
+
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.55);
+  }
+}
+
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    height: 1.9rem;
+    padding: 0 0.7rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 4px;
+    background: var(--color-raised);
+    white-space: nowrap;
+    cursor: default;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--color-hover);
+  }
+  .btn:disabled {
+    opacity: 0.45;
+  }
+  /* The main action: the pink of the glow behind the workspace, deeper than the
+     glow itself so white text on it is easy to read (about 4.8:1) */
+  .btn-primary {
+    border-color: var(--button-pink);
+    background: var(--button-pink);
+    color: #ffffff;
+    font-weight: 600;
+  }
+  .btn-primary:hover:not(:disabled) {
+    border-color: var(--button-pink-hover);
+    background: var(--button-pink-hover);
+  }
+  .btn-icon {
+    width: 1.9rem;
+    padding: 0;
+  }
+  /* The chosen one of a set of options, like the lyrics' alignment */
+  .btn[aria-pressed="true"] {
+    border-color: rgb(var(--glow-pink) / 0.7);
+    background: color-mix(in srgb, rgb(var(--glow-pink)) 20%, var(--color-raised));
+    color: #f3d5e6;
+  }
+
+  .input {
+    width: 100%;
+    min-width: 0;
+    height: 1.9rem;
+    padding: 0 0.5rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 4px;
+    background: var(--color-base);
+  }
+  /* Drawn by us rather than the system, so it matches the text boxes everywhere */
+  select.input {
+    appearance: none;
+    height: 2.3rem;
+    padding-right: 1.75rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23a9aaa8' stroke-width='1.5'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
+    background-position: right 0.6rem center;
+    background-repeat: no-repeat;
+  }
+  select.input option {
+    background: var(--color-base);
+    color: var(--color-fg);
+  }
+  .input[aria-invalid="true"] {
+    border-color: var(--color-bad-line);
+  }
+  .input:focus {
+    border-color: var(--color-focus);
+    outline: 1px solid var(--color-focus);
+    outline-offset: 0;
+  }
+
+  .panel-title {
+    color: var(--color-faint);
+    font-size: 0.8462rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

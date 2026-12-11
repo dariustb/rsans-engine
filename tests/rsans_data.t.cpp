@@ -1307,3 +1307,370 @@ TEST(ProjectDataTest, ToJsonSavesInvalidUtf8AsReplacementCharacter) {
     EXPECT_NE(json.find("\xEF\xBF\xBD"), std::string::npos) << json;
     EXPECT_NO_THROW(ProjectData{json});
 }
+
+namespace {
+
+// A complete project file, as nlohmann JSON text with the given line removed
+std::string projectJsonWithout(const std::string& removedLine) {
+    std::string text = R"({
+        "header": {
+            "fontName": "F", "fontPath": "f.ttf",
+            "title": "T", "titleSize": 1,
+            "artist": "A", "artistSize": 1,
+            "media": "m.png"
+        },
+        "audio": {
+            "path": "a.wav",
+            "length": 1.0
+        },
+        "video": { "width": 2, "height": 2, "background": "white" },
+        "layout": { "fontName": "F", "fontPath": "f.ttf", "fontSize": 1, "lineHeight": 1 },
+        "model": { "path": "m.bin" },
+        "cmudict": "d.dict",
+        "tokens": [],
+        "colorSwatch": []
+    })";
+    const std::size_t at = text.find(removedLine);
+    if (at != std::string::npos) {
+        text.erase(at, removedLine.size());
+    }
+    return text;
+}
+
+std::string parseError(const std::string& text) {
+    try {
+        const ProjectData project(text);
+    } catch (const std::runtime_error& error) {
+        return error.what();
+    }
+    return "";
+}
+
+} // namespace
+
+TEST(ProjectFileTest, ParsesGivenEveryField) {
+    EXPECT_EQ(parseError(projectJsonWithout("")), "");
+}
+
+TEST(ProjectFileTest, CmudictIsOptional) {
+    EXPECT_EQ(parseError(projectJsonWithout(R"("cmudict": "d.dict",)")), "");
+}
+
+TEST(ProjectFileTest, NamesTheFieldGivenMissingField) {
+    EXPECT_EQ(parseError(projectJsonWithout(R"("title": "T", )")),
+              "Invalid project file: (/header) key 'title' not found");
+    EXPECT_EQ(parseError(projectJsonWithout(R"("tokens": [],)")),
+              "Invalid project file: key 'tokens' not found");
+}
+
+TEST(ProjectFileTest, NamesTheFieldGivenWrongType) {
+    std::string text = projectJsonWithout("");
+    const std::string size = R"("titleSize": 1)";
+    text.replace(text.find(size), size.size(), R"("titleSize": "1")");
+
+    EXPECT_EQ(parseError(text),
+              "Invalid project file: (/header/titleSize) type must be number, but is string");
+}
+
+TEST(ProjectFileTest, NamesTheFieldGivenMissingTokenField) {
+    std::string text = projectJsonWithout("");
+    const std::string tokens = R"("tokens": [])";
+    text.replace(text.find(tokens), tokens.size(),
+                 R"("tokens": [{"id": 0, "text": "a", "startMs": 0, "endMs": 1, "lineIndex": 0}])");
+
+    EXPECT_EQ(parseError(text), "Invalid project file: (/tokens/0) key 'rhymeIndex' not found");
+}
+
+TEST(ProjectFileTest, ReportsSyntaxErrorGivenInvalidJson) {
+    EXPECT_EQ(parseError("{not json").rfind("Invalid project file: parse error", 0), 0);
+}
+
+TEST(ProjectFileTest, LeavesBadColorForValidationGivenColorTooShortToParse) {
+    // Given
+    std::string text = projectJsonWithout("");
+    const std::string colors = R"("colorSwatch": [])";
+    text.replace(text.find(colors), colors.size(), R"("colorSwatch": ["red"])");
+
+    // When
+    const ProjectData project(text);
+
+    // Then: it reaches validation, which can say which color is wrong
+    EXPECT_EQ(project.colorSwatch.at(0).hex(), "red");
+    EXPECT_EQ(project.colorSwatch.at(0).ass(), "");
+    bool reported = false;
+    for (const ValidationError& error : project.validateForFull()) {
+        reported = reported || error.field == "colorSwatch[0]";
+    }
+    EXPECT_TRUE(reported);
+}
+
+TEST(ProjectDataTest, ProjectDataConstructorParsesMediaHeightGivenOne) {
+    // Given
+    const std::string inputJson = R"({
+        "header": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "title": "T", "titleSize": 64, "artist": "A", "artistSize": 36, "media": "c.png", "mediaHeight": 700},
+        "audio": {"path": "test.wav", "length": 10},
+        "video": {"width": 1080, "height": 1920, "background": "#000000"},
+        "layout": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "fontSize": 48, "lineHeight": 60},
+        "model": {"path": "models/base.bin"},
+        "colorSwatch": [],
+        "tokens": []
+    })";
+
+    // When
+    const ProjectData data(inputJson);
+    const json j = json::parse(data.toJson());
+
+    // Then
+    EXPECT_EQ(data.header.mediaHeight, 700);
+    EXPECT_EQ(j["header"]["mediaHeight"], 700);
+}
+
+TEST(ProjectDataTest, ToJsonOmitsMediaHeightGivenNone) {
+    // Given: a project from before mediaHeight existed
+    const std::string inputJson = R"({
+        "header": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "title": "T", "titleSize": 64, "artist": "A", "artistSize": 36, "media": "c.png"},
+        "audio": {"path": "test.wav", "length": 10},
+        "video": {"width": 1080, "height": 1920, "background": "#000000"},
+        "layout": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "fontSize": 48, "lineHeight": 60},
+        "model": {"path": "models/base.bin"},
+        "colorSwatch": [],
+        "tokens": []
+    })";
+
+    // When
+    const ProjectData data(inputJson);
+    const json j = json::parse(data.toJson());
+
+    // Then
+    EXPECT_EQ(data.header.mediaHeight, 0);
+    EXPECT_FALSE(j["header"].contains("mediaHeight"));
+}
+
+TEST(ProjectDataTest, ProjectDataConstructorParsesMediaOffsetGivenOne) {
+    // Given
+    const std::string inputJson = R"({
+        "header": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "title": "T", "titleSize": 64, "artist": "A", "artistSize": 36, "media": "c.png", "mediaHeight": 700, "mediaOffset": 120},
+        "audio": {"path": "test.wav", "length": 10},
+        "video": {"width": 1080, "height": 1920, "background": "#000000"},
+        "layout": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "fontSize": 48, "lineHeight": 60},
+        "model": {"path": "models/base.bin"},
+        "colorSwatch": [],
+        "tokens": []
+    })";
+
+    // When
+    const ProjectData data(inputJson);
+    const json j = json::parse(data.toJson());
+
+    // Then
+    EXPECT_EQ(data.header.mediaOffset, 120);
+    EXPECT_EQ(j["header"]["mediaOffset"], 120);
+}
+
+TEST(ProjectDataTest, ToJsonOmitsMediaOffsetGivenNone) {
+    // Given
+    const std::string inputJson = R"({
+        "header": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "title": "T", "titleSize": 64, "artist": "A", "artistSize": 36, "media": "c.png", "mediaHeight": 700},
+        "audio": {"path": "test.wav", "length": 10},
+        "video": {"width": 1080, "height": 1920, "background": "#000000"},
+        "layout": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "fontSize": 48, "lineHeight": 60},
+        "model": {"path": "models/base.bin"},
+        "colorSwatch": [],
+        "tokens": []
+    })";
+
+    // When
+    const ProjectData data(inputJson);
+    const json j = json::parse(data.toJson());
+
+    // Then
+    EXPECT_EQ(data.header.mediaOffset, 0);
+    EXPECT_FALSE(j["header"].contains("mediaOffset"));
+}
+
+TEST_F(ProjectValidationTest, ReportsNegativeMediaHeightAndOffset) {
+    // Given
+    project.header.mediaHeight = -1;
+    project.header.mediaOffset = -1;
+
+    // When
+    const std::vector<ValidationError> errors = project.validate();
+
+    // Then
+    EXPECT_TRUE(hasErrorFor(errors, "header.mediaHeight"));
+    EXPECT_TRUE(hasErrorFor(errors, "header.mediaOffset"));
+}
+
+TEST_F(ProjectValidationTest, ReportsMediaHeightTallerThanVideo) {
+    // Given
+    project.header.mediaHeight = 1921;
+
+    // When
+    const std::vector<ValidationError> errors = project.validate();
+
+    // Then
+    EXPECT_TRUE(hasErrorFor(errors, "header.mediaHeight"));
+}
+
+TEST_F(ProjectValidationTest, AcceptsMediaHeightAndOffsetInRange) {
+    // Given
+    project.header.mediaHeight = 1920;
+    project.header.mediaOffset = 300;
+
+    // When
+    const std::vector<ValidationError> errors = project.validate();
+
+    // Then
+    EXPECT_FALSE(hasErrorFor(errors, "header.mediaHeight"));
+    EXPECT_FALSE(hasErrorFor(errors, "header.mediaOffset"));
+}
+
+TEST(ProjectDataTest, ProjectDataConstructorParsesHeaderBackgroundAndWidthGivenThem) {
+    // Given
+    const std::string inputJson = R"({
+        "header": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "title": "T", "titleSize": 64, "artist": "A", "artistSize": 36, "media": "c.png", "background": "#112233", "width": 640},
+        "audio": {"path": "test.wav", "length": 10},
+        "video": {"width": 1080, "height": 1920, "background": "#000000"},
+        "layout": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "fontSize": 48, "lineHeight": 60},
+        "model": {"path": "models/base.bin"},
+        "colorSwatch": [],
+        "tokens": []
+    })";
+
+    // When
+    const ProjectData data(inputJson);
+    const json j = json::parse(data.toJson());
+
+    // Then
+    EXPECT_EQ(data.header.background, "#112233");
+    EXPECT_EQ(data.header.width, 640);
+    EXPECT_EQ(j["header"]["background"], "#112233");
+    EXPECT_EQ(j["header"]["width"], 640);
+}
+
+TEST(ProjectDataTest, ToJsonOmitsHeaderBackgroundAndWidthGivenNone) {
+    // Given
+    const std::string inputJson = R"({
+        "header": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "title": "T", "titleSize": 64, "artist": "A", "artistSize": 36, "media": "c.png"},
+        "audio": {"path": "test.wav", "length": 10},
+        "video": {"width": 1080, "height": 1920, "background": "#000000"},
+        "layout": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "fontSize": 48, "lineHeight": 60},
+        "model": {"path": "models/base.bin"},
+        "colorSwatch": [],
+        "tokens": []
+    })";
+
+    // When
+    const json j = json::parse(ProjectData(inputJson).toJson());
+
+    // Then
+    EXPECT_FALSE(j["header"].contains("background"));
+    EXPECT_FALSE(j["header"].contains("width"));
+}
+
+TEST_F(ProjectValidationTest, ReportsBadHeaderBackgroundAndWidth) {
+    // Given
+    project.header.background = "clay";
+    project.header.width = 1081;
+
+    // When
+    const std::vector<ValidationError> errors = project.validate();
+
+    // Then
+    EXPECT_TRUE(hasErrorFor(errors, "header.background"));
+    EXPECT_TRUE(hasErrorFor(errors, "header.width"));
+}
+
+TEST_F(ProjectValidationTest, AcceptsHeaderBackgroundAndWidthInRange) {
+    // Given
+    project.header.background = "#112233";
+    project.header.width = 1080;
+
+    // When
+    const std::vector<ValidationError> errors = project.validate();
+
+    // Then
+    EXPECT_FALSE(hasErrorFor(errors, "header.background"));
+    EXPECT_FALSE(hasErrorFor(errors, "header.width"));
+}
+
+TEST(ProjectDataTest, ToJsonKeepsCenterAlignAndOmitsLeft) {
+    // Given
+    const std::string withAlign = R"({
+        "header": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "title": "T", "titleSize": 64, "artist": "A", "artistSize": 36, "media": "c.png"},
+        "audio": {"path": "test.wav", "length": 10},
+        "video": {"width": 1080, "height": 1920, "background": "#000000"},
+        "layout": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "fontSize": 48, "lineHeight": 60, "align": "ALIGN"},
+        "model": {"path": "models/base.bin"},
+        "colorSwatch": [],
+        "tokens": []
+    })";
+    const auto withValue = [&](const std::string& value) {
+        std::string text = withAlign;
+        text.replace(text.find("ALIGN"), 5, value);
+        return text;
+    };
+
+    // When
+    const ProjectData centered(withValue("center"));
+    const json centeredJson = json::parse(centered.toJson());
+    const json leftJson = json::parse(ProjectData(withValue("left")).toJson());
+
+    // Then
+    EXPECT_EQ(centered.layout.align, "center");
+    EXPECT_EQ(centeredJson["layout"]["align"], "center");
+    EXPECT_FALSE(leftJson["layout"].contains("align"));
+}
+
+TEST_F(ProjectValidationTest, ReportsUnknownLyricAlign) {
+    // Given
+    project.layout.align = "right";
+
+    // When
+    const std::vector<ValidationError> errors = project.validate();
+
+    // Then
+    EXPECT_TRUE(hasErrorFor(errors, "layout.align"));
+}
+
+TEST_F(ProjectValidationTest, AcceptsLeftAndCenterLyricAlign) {
+    for (const std::string align : {"", "left", "center"}) {
+        // Given
+        project.layout.align = align;
+
+        // When
+        const std::vector<ValidationError> errors = project.validate();
+
+        // Then
+        EXPECT_FALSE(hasErrorFor(errors, "layout.align")) << "for '" << align << "'";
+    }
+}
+
+TEST(ProjectDataTest, ToJsonKeepsAnchoredAndEndSetWordsAndOmitsTheFlagsOtherwise) {
+    // Given
+    const std::string inputJson = R"({
+        "header": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "title": "T", "titleSize": 64, "artist": "A", "artistSize": 36, "media": "c.png"},
+        "audio": {"path": "test.wav", "length": 10},
+        "video": {"width": 1080, "height": 1920, "background": "#000000"},
+        "layout": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "fontSize": 48, "lineHeight": 60},
+        "model": {"path": "models/base.bin"},
+        "colorSwatch": [],
+        "tokens": [
+            {"id": 1, "text": "set", "startMs": 0, "endMs": 100, "lineIndex": 0, "rhymeIndex": null, "anchored": true, "endSet": true},
+            {"id": 2, "text": "free", "startMs": 100, "endMs": 200, "lineIndex": 0, "rhymeIndex": null}
+        ]
+    })";
+
+    // When
+    const ProjectData data(inputJson);
+    const json j = json::parse(data.toJson());
+
+    // Then
+    EXPECT_TRUE(data.tokens.at(0).anchored);
+    EXPECT_FALSE(data.tokens.at(1).anchored);
+    EXPECT_EQ(j["tokens"][0]["anchored"], true);
+    EXPECT_FALSE(j["tokens"][1].contains("anchored"));
+    EXPECT_TRUE(data.tokens.at(0).endSet);
+    EXPECT_EQ(j["tokens"][0]["endSet"], true);
+    EXPECT_FALSE(j["tokens"][1].contains("endSet"));
+}

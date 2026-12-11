@@ -10,7 +10,7 @@
 RSANS Engine is an offline-first tool that turns a song into a time-synchronized lyric video. It transcribes the vocals with offline speech recognition ([whisper.cpp](https://github.com/ggml-org/whisper.cpp)) to get each word and its timing, groups rhyming words automatically using the [CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict), and renders karaoke-style highlights with FFmpeg.
 
 It can be used two ways:
-- **Interactive terminal UI:** run `rsans` in a terminal to fill in the settings, run each step with live progress, and preview the lyrics.
+- **Interactive terminal UI:** run `rsans-engine` in a terminal to fill in the settings, run each step with live progress, and preview the lyrics.
 - **Command line:** subcommands that read and write a project file (`.rsans`, JSON inside), for scripts and automation.
 
 ## Features
@@ -58,7 +58,7 @@ cmake -S . -B build
 cmake --build build
 ```
 
-Install rsans to ~/.local/bin (make sure this is on your PATH):
+Install rsans-engine to ~/.local/bin (make sure this is on your PATH):
 ```sh
 cmake --install build --prefix ~/.local
 ```
@@ -66,16 +66,16 @@ cmake --install build --prefix ~/.local
 ## How to Use
 
 ### Interactive UI
-Run `rsans` with no arguments in a terminal:
+Run `rsans-engine` with no arguments in a terminal:
 ```sh
-rsans
-rsans --ffmpeg /opt/ffmpeg/bin/ffmpeg   # with a specific ffmpeg binary
+rsans-engine
+rsans-engine --ffmpeg /opt/ffmpeg/bin/ffmpeg   # with a specific ffmpeg binary
 ```
 
 #### Start screen
 It opens on a start screen with the RSANS title and four options:
-- **New project:** a blank project with default settings: 1080x1920 video on white, standard text sizes and six rhyme colors. When `rsans` is started from the repository folder, the bundled `data/cmudict.dict` is filled in too.
-- **Load project:** choose a project file (`.rsans`, or an older `.json` one) with the file browser. Its settings and any transcribed words are loaded; relative paths in it are read from the folder `rsans` was started in, as on the command line.
+- **New project:** a blank project with default settings: 1080x1920 video on white, standard text sizes and six rhyme colors. When `rsans-engine` is started from the repository folder, the bundled `data/cmudict.dict` is filled in too.
+- **Load project:** choose a project file (`.rsans`, or an older `.json` one) with the file browser. Its settings and any transcribed words are loaded; relative paths in it are read from the folder `rsans-engine` was started in, as on the command line.
 - **Credits:** the libraries RSANS is built on.
 - **Quit**
 
@@ -113,7 +113,7 @@ Installed models are marked ✓ and the rest show their download size, e.g. `med
 The models and their sizes are read from a whisper.cpp checkout (its `models/download-ggml-model.sh` and `models/README.md`), and models are stored in its `models/` folder, where that script puts them. By default that's the copy CMake downloads to build RSANS (`build/_deps/whisper-src`). To use your own checkout, set it when configuring, or per run with an environment variable:
 ```sh
 cmake -S . -B build -DRSANS_WHISPER_CPP_DIR=~/whisper.cpp
-WHISPER_CPP_DIR=~/whisper.cpp rsans
+WHISPER_CPP_DIR=~/whisper.cpp rsans-engine
 ```
 or type the folder into **whisper.cpp** under Advanced settings on the Project tab, which is remembered (see below).
 
@@ -133,22 +133,25 @@ The FFmpeg path and whisper.cpp folder belong to your computer rather than a pro
 ### Command line
 ```sh
 # Transcribe the audio into timed words
-rsans analyze -i project.rsans -o out.rsans
+rsans-engine analyze -i project.rsans -o out.rsans
 
 # Detect rhymes in the transcribed words
-rsans rhyme -i project.rsans -o out.rsans
+rsans-engine rhyme -i project.rsans -o out.rsans
 
 # Export video based on project data
-rsans export -i project.rsans -o out.mp4
+rsans-engine export -i project.rsans -o out.mp4
 
 # Full run of analyze -> rhyme -> export
-rsans full -i project.rsans -o out.mp4
+rsans-engine full -i project.rsans -o out.mp4
 
 # Use a specific ffmpeg binary (works with any subcommand)
-rsans --ffmpeg /opt/ffmpeg/bin/ffmpeg full -i project.rsans -o out.mp4
+rsans-engine --ffmpeg /opt/ffmpeg/bin/ffmpeg full -i project.rsans -o out.mp4
+
+# List what each step still needs, without running anything
+rsans-engine validate -i project.rsans
 ```
 
-Running `rsans` with no subcommand prints the help when used in a script or pipe, instead of opening the interactive UI.
+Running `rsans-engine` with no subcommand prints the help when used in a script or pipe, instead of opening the interactive UI.
 
 Each step checks that the project has what it needs before starting, and lists every problem if it doesn't:
 ```
@@ -157,8 +160,50 @@ Error: Project is not ready to run:
   cmudict: is required
 ```
 
+`rsans-engine validate` exits with 0 if the project could be read, even if steps aren't ready, and 1 if it couldn't.
+
+#### Stopping a step
+`SIGTERM`, `SIGINT` (Ctrl+C) or `SIGHUP` stops a step cleanly: ffmpeg is stopped, temporary files, partial videos and their subtitles are deleted, no output project is written, and `rsans-engine` exits with code 130. A second signal ends it at once, for when it can't respond: a Whisper model can't be interrupted while loading, so the first signal takes effect once it has loaded. `SIGKILL` skips the cleanup.
+
+The steps have no pause of their own, but `SIGSTOP` and `SIGCONT` pause and resume one. Send them to the whole process group, since ffmpeg shares it and `rsans-engine` won't pass them on. A paused process acts on `SIGTERM` only after `SIGCONT`.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Finished |
+| 1 | Failed, or the help was printed |
+| 130 | Stopped by a signal, or because whatever was reading `--json` output went away |
+
+#### Machine-readable output
+`--json` (before the subcommand) reports on stdout for other programs to follow, one JSON object per line, flushed straight away. While a command runs, nothing else is written to stdout or stderr. It's for tools like the desktop app.
+```sh
+rsans-engine --json analyze -i project.rsans -o out.rsans
+```
+```json
+{"event":"stage","stage":"transcribing","step":"analyze"}
+{"event":"progress","fraction":0.14,"step":"analyze"}
+{"event":"done","output":"out.rsans","step":"analyze"}
+```
+
+| `event` | Other fields | Meaning |
+|---|---|---|
+| `stage` | `step`, `stage` | A part of a step is starting |
+| `progress` | `step`, `fraction` | How far through, from 0.0 to 1.0. Can repeat a value |
+| `log` | `step`, `level`, `message` | A line from Whisper (`info`, `warn`, `error`) or ffmpeg (`info`) |
+| `done` | `step`, `output` (if it wrote a file) | A step finished |
+| `error` | `message`, `errors` | The command failed. `errors` lists `{field, message}` for each setting that stopped a step, and is empty for other failures |
+| `cancelled` | | The step was stopped (see above) |
+| `validation` | `steps` | From `validate`: for each of `analyze`, `rhyme`, `export` and `full`, `ready` and `errors` |
+
+| `step` | Its stages, in order | Progress reported during |
+|---|---|---|
+| `analyze` | `converting-audio` (only if the audio needs it), `loading-model`, `transcribing` | `transcribing`: once per roughly 30 seconds of audio, so a short song may jump from 0 to 1 |
+| `rhyme` | `detecting-rhymes` | At the end only |
+| `export` | `building-subtitles`, `rendering` | `rendering`: every half second or so |
+
+`full` reports the steps in turn. Progress restarts from 0 for each.
+
 ## Project File
-A project is a `.rsans` file containing JSON. The interactive UI saves projects with this extension; the command line reads and writes any file name (older `.json` projects work everywhere). A minimal one, before `analyze` has been run:
+A project is a `.rsans` file containing JSON. The interactive UI saves projects with this extension; the command line reads and writes any file name (older `.json` projects work everywhere). Every field shown below is required except `cmudict`, and `header.mediaHeight`, `header.mediaOffset`, `header.background`, `header.width` and `layout.align` (not shown) are optional too, though a required path can be an empty string until a step needs it. A missing field or a wrong type stops the project being read, with an error saying where (`Invalid project file: (/header) key 'title' not found`). Fields RSANS doesn't know about are ignored, and aren't kept when it writes a project. A minimal one, before `analyze` has been run:
 ```json
 {
     "header": {
@@ -184,16 +229,21 @@ A project is a `.rsans` file containing JSON. The interactive UI saves projects 
 |---|---|
 | `header.title`, `header.artist` | Required, shown above the lyrics |
 | `header.media` | Required cover image: PNG, JPEG, BMP, GIF or TGA (not video) |
+| `header.mediaHeight` | Optional. Where the cover ends and the lyrics begin, in video pixels from the top: the cover is cut off there and the header sits on it. Leave it out, or set it to 0, for the cover's own height when it fills the width. The GUI sets it when you drag the border in the preview |
+| `header.mediaOffset` | Optional. When the cover is taller than `header.mediaHeight`, how far it's moved up, in video pixels; never further than its bottom meeting the border. Leave it out, or set it to 0, to show its top. The GUI sets it when you drag the cover in the preview |
+| `header.background` | Optional. The header box's `#RRGGBB` color. Leave it out for the default clay, `#D98B71` |
+| `header.width` | Optional. The header box's width in video pixels; it stays centered and is never narrower than the title and artist. Leave it out, or set it to 0, to fit the text with 100 pixels either side. The GUI sets it when you drag the header's sides in the preview |
 | `header.fontName`, `layout.fontName` | Required font family names, as the font itself names them (e.g. `DejaVu Sans`) |
 | `header.fontPath`, `layout.fontPath` | Required font files, installed or not, in any folder |
 | `audio.path` | Required. WAV, FLAC, OGG, Opus, MP3 or AIFF (the formats libsndfile reads). AAC/M4A is not supported; convert it first, e.g. `ffmpeg -i song.m4a song.flac` |
 | `audio.length` | Seconds. Leave `null` to have it measured from the audio |
+| `layout.align` | Optional. `left` or `center`: whether each line of lyrics starts at the left margin or is centered on the video. Leave it out for `left` |
 | `video.width`, `video.height` | Required, positive, and even (required by the H.264 encoder) |
 | `video.background` | Required. An FFmpeg color name or hex value |
 | `model.path` | Whisper model, required by `analyze` |
 | `cmudict` | Pronouncing dictionary, required by `rhyme` |
 | `colorSwatch` | `#RRGGBB` colors for rhyme groups; at least one is needed once there are rhymes |
-| `tokens` | The timed words. Filled in by `analyze`, rhyme groups added by `rhyme` |
+| `tokens` | The timed words. Filled in by `analyze`, rhyme groups added by `rhyme`, which replaces any groups they had |
 
 What each step needs:
 - **analyze:** `audio.path`, `model.path`
