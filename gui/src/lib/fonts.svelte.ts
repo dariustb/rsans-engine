@@ -7,7 +7,6 @@ export type FontFace = {
   family: string;
   style: string;
   path: string;
-  thickened: boolean; // Whether the video draws it heavier, for its bold subtitle styles
 };
 
 export type FontFamily = { family: string; faces: FontFace[] };

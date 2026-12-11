@@ -120,7 +120,9 @@ struct Ass::Style {
     std::string outlineColor   = "&H00000000";
     std::string backColor      = "&H00000000";  // transparent by default
 
-    bool isBold      = true;
+    // Never faked: libass and the GUI's preview thicken text differently, so a
+    // heavier look comes from choosing the font's Bold face, drawn the same in both
+    bool isBold      = false;
     bool isItalic    = false;
     bool isUnderline = false;
     bool isStrikeOut = false;

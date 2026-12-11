@@ -19,9 +19,6 @@ pub struct FontFace {
     pub family: String,
     pub style: String,
     pub path: String,
-    /// Whether `name` is also a family name. libass then treats it as a family
-    /// and thickens the face for the engine's bold subtitle styles.
-    pub thickened: bool,
     #[serde(skip)]
     rank: u32,
 }
@@ -61,15 +58,6 @@ fn name_text(face: &Face, id: u16) -> Option<String> {
     fallback
 }
 
-/// Every name of this kind, in any language
-fn name_texts(face: &Face, id: u16) -> Vec<String> {
-    face.names()
-        .into_iter()
-        .filter(|name| name.name_id == id)
-        .filter_map(|name| name.to_string())
-        .collect()
-}
-
 fn read_face(data: &[u8], index: u32, path: &str) -> Option<FontFace> {
     let face = Face::parse(data, index).ok()?;
     let tables = face.tables();
@@ -78,7 +66,6 @@ fn read_face(data: &[u8], index: u32, path: &str) -> Option<FontFace> {
     }
     let id1_family = name_text(&face, name_id::FAMILY)?;
     let name = name_text(&face, name_id::FULL_NAME).unwrap_or_else(|| id1_family.clone());
-    let thickened = name_texts(&face, name_id::FAMILY).iter().any(|family| family.eq_ignore_ascii_case(&name));
     Some(FontFace {
         family: name_text(&face, name_id::TYPOGRAPHIC_FAMILY).unwrap_or(id1_family),
         style: name_text(&face, name_id::TYPOGRAPHIC_SUBFAMILY)
@@ -86,7 +73,6 @@ fn read_face(data: &[u8], index: u32, path: &str) -> Option<FontFace> {
             .unwrap_or_else(|| "Regular".to_owned()),
         name,
         path: path.to_owned(),
-        thickened,
         rank: rank(face.weight().to_number(), face.is_italic() || face.is_oblique(), face.width()),
     })
 }
@@ -217,7 +203,6 @@ mod tests {
         assert_eq!(faces[0].name, "DejaVu Sans Bold");
         assert_eq!(faces[0].family, "DejaVu Sans");
         assert_eq!(faces[0].style, "Bold");
-        assert!(!faces[0].thickened);
     }
 
     #[test]
@@ -233,7 +218,6 @@ mod tests {
         let Ok(faces) = faces_in_file(&format!("{DEJAVU}/DejaVuSans.ttf")) else { return };
 
         assert_eq!(faces[0].name, "DejaVu Sans");
-        assert!(faces[0].thickened);
     }
 
     #[test]

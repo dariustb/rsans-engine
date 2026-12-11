@@ -584,7 +584,7 @@ TEST(AssTest, AssConstructorFormatsTimeWithMinutesGivenLongStartTime) {
     EXPECT_NE(ass.text().find("0:01:15.00"), std::string::npos);
 }
 
-TEST(AssTest, AssConstructorIncludesBoldFieldInStyleLine) {
+TEST(AssTest, AssConstructorLeavesBoldOffInStyleLine) {
     // Given
     std::vector<Token> tokens = {
         {1, "test", 0, 100, 0, std::nullopt}
@@ -594,9 +594,10 @@ TEST(AssTest, AssConstructorIncludesBoldFieldInStyleLine) {
     // When
     const Ass ass(data);
 
-    // Then: ASS bold field is -1 (true) for the Base style (default isBold = true)
-    // Style format: ...backColor,Bold,... -> &H00000000,-1,...
-    EXPECT_NE(ass.text().find("&H00000000,-1,"), std::string::npos);
+    // Then: ASS bold field is 0 (false), so libass doesn't thicken the face
+    // Style format: ...backColor,Bold,... -> &H00000000,0,...
+    EXPECT_NE(ass.text().find("&H00000000,0,"), std::string::npos);
+    EXPECT_EQ(ass.text().find("&H00000000,-1,"), std::string::npos);
 }
 
 TEST(AssTest, AssConstructorIncludesFormatLineInStylesSection) {

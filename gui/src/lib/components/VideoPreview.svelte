@@ -1,6 +1,6 @@
 <script lang="ts">
   import { invoke, isTauri } from "@tauri-apps/api/core";
-  import { fonts, loadPreviewFont } from "#lib/fonts.svelte.ts";
+  import { loadPreviewFont } from "#lib/fonts.svelte.ts";
   import { ws } from "#lib/workspace.svelte.ts";
   import { DEFAULT_HEADER_BACKGROUND, groupColor, isComma, type Token } from "#lib/project.ts";
 
@@ -82,10 +82,6 @@
     return {
       get family() {
         return [loaded, font?.fontName].filter(Boolean).map((name) => `"${name}"`).join(", ") || undefined;
-      },
-      // A chosen style is drawn as it is; only a face named after its family gets the video's added weight
-      get weight() {
-        return font && fonts.find(font.fontPath, font.fontName)?.thickened === false ? "normal" : "bold";
       },
     };
   }
@@ -327,7 +323,7 @@
               style:width="{headerWidth}px"
               style:background={header?.background || DEFAULT_HEADER_BACKGROUND}
               style:font-family={headerFont.family}
-              style:font-weight={headerFont.weight}
+              style:font-weight="normal"
             >
               <!-- Measured, for the width that fits the text -->
               <div class="inline-block" bind:clientWidth={headerTextWidth}>
@@ -344,7 +340,7 @@
               style:width={layout?.align === "center" ? `${width}px` : undefined}
               style:top="{mediaBottom + LYRICS_GAP}px"
               style:font-family={lyricsFont.family}
-              style:font-weight={lyricsFont.weight}
+              style:font-weight="normal"
               style:font-size="{layout?.fontSize}px"
               style:line-height="{lineHeight}px"
             >
