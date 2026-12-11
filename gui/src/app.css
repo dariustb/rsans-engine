@@ -55,10 +55,14 @@
   background-attachment: fixed;
 }
 
-/* Cards that sit on the grain: the panel color, partly see-through so the grain
-   and glow show behind them. The text boxes in them stay solid. */
+/* Cards that sit on the grain, as frosted glass: the panel color, partly
+   see-through, over the grain and glow blurred into a soft wash, with a faint
+   light along the top edge. The text boxes in them stay solid. */
 @utility bg-card {
   background-color: color-mix(in srgb, var(--color-panel) 40%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
 }
 
 @layer base {
