@@ -203,7 +203,7 @@ rsans --json analyze -i project.rsans -o out.rsans
 `full` reports the steps in turn. Progress restarts from 0 for each.
 
 ## Project File
-A project is a `.rsans` file containing JSON. The interactive UI saves projects with this extension; the command line reads and writes any file name (older `.json` projects work everywhere). Every field shown below is required except `cmudict`, and `header.mediaHeight`, `header.mediaOffset`, `header.background` and `header.width` (not shown) are optional too, though a required path can be an empty string until a step needs it. A missing field or a wrong type stops the project being read, with an error saying where (`Invalid project file: (/header) key 'title' not found`). Fields RSANS doesn't know about are ignored, and aren't kept when it writes a project. A minimal one, before `analyze` has been run:
+A project is a `.rsans` file containing JSON. The interactive UI saves projects with this extension; the command line reads and writes any file name (older `.json` projects work everywhere). Every field shown below is required except `cmudict`, and `header.mediaHeight`, `header.mediaOffset`, `header.background`, `header.width` and `layout.align` (not shown) are optional too, though a required path can be an empty string until a step needs it. A missing field or a wrong type stops the project being read, with an error saying where (`Invalid project file: (/header) key 'title' not found`). Fields RSANS doesn't know about are ignored, and aren't kept when it writes a project. A minimal one, before `analyze` has been run:
 ```json
 {
     "header": {
@@ -237,6 +237,7 @@ A project is a `.rsans` file containing JSON. The interactive UI saves projects 
 | `header.fontPath`, `layout.fontPath` | Required font files, installed or not, in any folder |
 | `audio.path` | Required. WAV, FLAC, OGG, Opus, MP3 or AIFF (the formats libsndfile reads). AAC/M4A is not supported; convert it first, e.g. `ffmpeg -i song.m4a song.flac` |
 | `audio.length` | Seconds. Leave `null` to have it measured from the audio |
+| `layout.align` | Optional. `left` or `center`: whether each line of lyrics starts at the left margin or is centered on the video. Leave it out for `left` |
 | `video.width`, `video.height` | Required, positive, and even (required by the H.264 encoder) |
 | `video.background` | Required. An FFmpeg color name or hex value |
 | `model.path` | Whisper model, required by `analyze` |

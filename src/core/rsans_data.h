@@ -84,6 +84,8 @@ struct ProjectData {
         std::string fontPath;
         int fontSize = 0;
         int lineHeight = 0;
+        // "left" or "center". Empty for left, as projects that don't choose are.
+        std::string align;
     } layout;
 
     struct ModelPaths {

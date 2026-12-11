@@ -328,9 +328,12 @@
               </div>
             </div>
 
+            <!-- Each line starts at the margin, or is centered on the video -->
             <div
               class="absolute whitespace-pre text-black"
-              style:left="{LEFT_MARGIN}px"
+              class:text-center={layout?.align === "center"}
+              style:left="{layout?.align === 'center' ? 0 : LEFT_MARGIN}px"
+              style:width={layout?.align === "center" ? `${width}px` : undefined}
               style:top="{mediaBottom + LYRICS_GAP}px"
               style:font-family={lyricsFont.family}
               style:font-weight={lyricsFont.weight}

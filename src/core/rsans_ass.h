@@ -48,6 +48,7 @@ class Ass {
     int renderAssHeight(const std::string& styleName);
     int renderAssWidth(const std::string& text, const std::string& styleName);
     int getStringWidth(const std::string& text);
+    double lineLeftX(const std::string& lineText);
 
     void buildScriptInfo(std::ostringstream& ss);
     void buildStyleInfo(std::ostringstream& ss);

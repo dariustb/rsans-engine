@@ -10,6 +10,8 @@
     plus: "M8 3.5v9M3.5 8h9",
     minus: "M3.5 8h9",
     close: "M4 4l8 8M12 4l-8 8",
+    "align-left": "M2.5 4h11M2.5 8h7M2.5 12h9",
+    "align-center": "M2.5 4h11M4.5 8h7M3.5 12h9",
   } as const;
 
   // Sizes are in pixels at the app's original 13px text, and scale with the text

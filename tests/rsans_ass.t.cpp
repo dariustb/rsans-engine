@@ -753,3 +753,48 @@ TEST(AssTest, AssConstructorKeepsHeaderAsWideAsTextGivenNarrowerWidth) {
     // Then
     EXPECT_EQ(ass.text().find("m 0 0 l 10 0 "), std::string::npos);
 }
+
+namespace {
+
+// The x of a dialogue's \pos, for the first dialogue in the given style
+int posXOf(const std::string& text, const std::string& style) {
+    const std::size_t dialogue = text.find("," + style + ",");
+    const std::size_t pos = text.find("\\pos(", dialogue);
+    return std::stoi(text.substr(pos + 5));
+}
+
+} // namespace
+
+TEST(AssTest, AssConstructorCentersLyricLinesGivenCenterAlign) {
+    // Given
+    std::vector<Token> tokens = {
+        {1, "Hello", 0, 500, 0, 0},
+        {2, "world", 500, 1000, 0, std::nullopt}
+    };
+    ProjectData data = createTestProjectData(tokens, {"#FF0000"});
+    data.layout.align = "center";
+
+    // When
+    const Ass ass(data);
+    const std::string text = ass.text();
+
+    // Then: the line is centered, and the first word's highlight starts with it
+    const int lineX = posXOf(text, "LyricText");
+    EXPECT_GT(lineX, 50);
+    EXPECT_LT(lineX, 540);
+    EXPECT_EQ(posXOf(text, "LyricHighlight_0"), lineX);
+}
+
+TEST(AssTest, AssConstructorStartsLyricLinesAtMarginGivenNoAlign) {
+    // Given
+    std::vector<Token> tokens = {
+        {1, "Hello", 0, 500, 0, std::nullopt}
+    };
+    const ProjectData data = createTestProjectData(tokens);
+
+    // When
+    const Ass ass(data);
+
+    // Then
+    EXPECT_EQ(posXOf(ass.text(), "LyricText"), 50);
+}

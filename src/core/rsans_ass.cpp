@@ -205,6 +205,14 @@ int Ass::getStringWidth(const std::string& text) {
     return combined - sentinelWidth;
 }
 
+// Where a line of lyrics starts: at the margin, or centered on the video
+double Ass::lineLeftX(const std::string& lineText) {
+    if (d_data.layout.align == "center") {
+        return (d_data.video.width - getStringWidth(lineText)) / 2.0;
+    }
+    return d_leftMargin;
+}
+
 void Ass::buildScriptInfo(std::ostringstream& ss) {
     ss << "[Script Info]\n"
        << "Title: RSANS Generated ASS\n"
@@ -274,7 +282,8 @@ void Ass::buildEvents(std::ostringstream& ss) {
     // Build base text as separate dialogues per line with explicit positioning
     for (int idx = 0; idx < d_lineInfo_p->lines.size(); ++idx) {
         const double lineY = d_topMargin + idx * d_fontHeight;
-        ss << Dialogue(StyleName::LyricText, Layer::LyricText, VIDEO_START_TIME, audioLengthMs, d_lineInfo_p->lines.at(idx), d_leftMargin, lineY).toAssLine();
+        const std::string& lineText = d_lineInfo_p->lines.at(idx);
+        ss << Dialogue(StyleName::LyricText, Layer::LyricText, VIDEO_START_TIME, audioLengthMs, lineText, lineLeftX(lineText), lineY).toAssLine();
     }
 }
 
@@ -293,7 +302,7 @@ void Ass::buildHighlights(std::ostringstream& ss) {
         const size_t tokenCharPos = d_lineInfo_p->tokenCharPositions.at(idx);
 
         const std::string textBeforeToken = lineText.substr(0, tokenCharPos);
-        const double tokenX = d_leftMargin + getStringWidth(textBeforeToken);
+        const double tokenX = lineLeftX(lineText) + getStringWidth(textBeforeToken);
         const double lineY = d_topMargin + (token.lineIndex - d_lineInfo_p->minLineIdx) * d_fontHeight;
 
         const std::string highlightColor = d_data.colorSwatch.at(colorIndex).ass();

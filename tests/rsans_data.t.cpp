@@ -1593,3 +1593,55 @@ TEST_F(ProjectValidationTest, AcceptsHeaderBackgroundAndWidthInRange) {
     EXPECT_FALSE(hasErrorFor(errors, "header.background"));
     EXPECT_FALSE(hasErrorFor(errors, "header.width"));
 }
+
+TEST(ProjectDataTest, ToJsonKeepsCenterAlignAndOmitsLeft) {
+    // Given
+    const std::string withAlign = R"({
+        "header": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "title": "T", "titleSize": 64, "artist": "A", "artistSize": 36, "media": "c.png"},
+        "audio": {"path": "test.wav", "length": 10},
+        "video": {"width": 1080, "height": 1920, "background": "#000000"},
+        "layout": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "fontSize": 48, "lineHeight": 60, "align": "ALIGN"},
+        "model": {"path": "models/base.bin"},
+        "colorSwatch": [],
+        "tokens": []
+    })";
+    const auto withValue = [&](const std::string& value) {
+        std::string text = withAlign;
+        text.replace(text.find("ALIGN"), 5, value);
+        return text;
+    };
+
+    // When
+    const ProjectData centered(withValue("center"));
+    const json centeredJson = json::parse(centered.toJson());
+    const json leftJson = json::parse(ProjectData(withValue("left")).toJson());
+
+    // Then
+    EXPECT_EQ(centered.layout.align, "center");
+    EXPECT_EQ(centeredJson["layout"]["align"], "center");
+    EXPECT_FALSE(leftJson["layout"].contains("align"));
+}
+
+TEST_F(ProjectValidationTest, ReportsUnknownLyricAlign) {
+    // Given
+    project.layout.align = "right";
+
+    // When
+    const std::vector<ValidationError> errors = project.validate();
+
+    // Then
+    EXPECT_TRUE(hasErrorFor(errors, "layout.align"));
+}
+
+TEST_F(ProjectValidationTest, AcceptsLeftAndCenterLyricAlign) {
+    for (const std::string align : {"", "left", "center"}) {
+        // Given
+        project.layout.align = align;
+
+        // When
+        const std::vector<ValidationError> errors = project.validate();
+
+        // Then
+        EXPECT_FALSE(hasErrorFor(errors, "layout.align")) << "for '" << align << "'";
+    }
+}

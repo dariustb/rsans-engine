@@ -135,6 +135,12 @@
     width: 1.9rem;
     padding: 0;
   }
+  /* The chosen one of a set of options, like the lyrics' alignment */
+  .btn[aria-pressed="true"] {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 18%, var(--color-raised));
+    color: var(--color-accent-strong);
+  }
 
   .input {
     width: 100%;

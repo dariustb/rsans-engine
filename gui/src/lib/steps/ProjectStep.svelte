@@ -203,6 +203,27 @@
         {/snippet}
       </Field>
     </div>
+    <div class="grid grid-cols-[8.5rem_minmax(0,1fr)] items-center gap-x-3 py-1">
+      <span id="lyrics-align-label" class="text-dim">Alignment</span>
+      <div class="flex gap-1.5" role="group" aria-labelledby="lyrics-align-label">
+        {#each [{ align: "left", label: "Left" }, { align: "center", label: "Center" }] as const as option (option.align)}
+          <button
+            class="btn"
+            aria-pressed={(project.layout.align ?? "left") === option.align}
+            onclick={() => {
+              if (option.align === "left") {
+                delete project.layout.align; // Left out for left, as in projects that never chose
+              } else {
+                project.layout.align = option.align;
+              }
+            }}
+          >
+            <Icon name="align-{option.align}" size={13} />
+            {option.label}
+          </button>
+        {/each}
+      </div>
+    </div>
   </section>
 
   <section class={SECTION}>

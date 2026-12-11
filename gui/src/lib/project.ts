@@ -9,6 +9,8 @@ export interface Token {
   rhymeIndex: number | null;
 }
 
+export type LyricAlign = "left" | "center";
+
 export interface ProjectFile {
   header: {
     fontName: string;
@@ -32,7 +34,8 @@ export interface ProjectFile {
   };
   audio: { path: string; length: number | null };
   video: { width: number; height: number; background: string };
-  layout: { fontName: string; fontPath: string; fontSize: number; lineHeight: number };
+  // align: how the lines of lyrics sit across the video. Left out for left.
+  layout: { fontName: string; fontPath: string; fontSize: number; lineHeight: number; align?: LyricAlign };
   model: { path: string };
   cmudict: string | null;
   colorSwatch: string[];
@@ -149,6 +152,9 @@ function checkVisuals(p: ProjectFile, errors: ValidationError[]) {
   checkFont(errors, "layout", p.layout);
   checkPositive(errors, "layout.fontSize", p.layout.fontSize);
   checkPositive(errors, "layout.lineHeight", p.layout.lineHeight);
+  if (p.layout.align !== undefined && p.layout.align !== "left" && p.layout.align !== "center") {
+    errors.push({ field: "layout.align", message: `must be left or center, got: ${p.layout.align}` });
+  }
 }
 
 function checkColors(p: ProjectFile, errors: ValidationError[]) {

@@ -157,6 +157,9 @@ ProjectData::ProjectData(const std::string& jsonContent) {
         layout.fontPath = layoutJson.at("fontPath").get<std::string>();
         layout.fontSize = layoutJson.at("fontSize").get<int>();
         layout.lineHeight = layoutJson.at("lineHeight").get<int>();
+        if (layoutJson.contains("align") && !layoutJson.at("align").is_null()) {
+            layout.align = layoutJson.at("align").get<std::string>();
+        }
 
         model.base = j.at("model").at("path").get<std::string>();
 
@@ -224,6 +227,9 @@ std::string ProjectData::toJson() const {
     j["layout"]["fontPath"] = layout.fontPath;
     j["layout"]["fontSize"] = layout.fontSize;
     j["layout"]["lineHeight"] = layout.lineHeight;
+    if (!layout.align.empty() && layout.align != "left") {
+        j["layout"]["align"] = layout.align;  // Optional: left when it's left out
+    }
 
     j["model"]["path"] = model.base;
 
@@ -368,6 +374,9 @@ void checkLayout(const ProjectData& p, Validator& v) {
     v.requireFile("layout.fontPath", p.layout.fontPath);
     v.requirePositive("layout.fontSize", p.layout.fontSize);
     v.requirePositive("layout.lineHeight", p.layout.lineHeight);
+    if (!p.layout.align.empty() && p.layout.align != "left" && p.layout.align != "center") {
+        v.addError("layout.align", "must be left or center, got: " + p.layout.align);
+    }
 }
 
 void checkModel(const ProjectData& p, Validator& v) {
