@@ -41,7 +41,7 @@ target_sources(test_rsans
 )
 
 # The command line tests run the real program
-add_dependencies(test_rsans rsans)
-target_compile_definitions(test_rsans PRIVATE RSANS_BINARY="$<TARGET_FILE:rsans>")
+add_dependencies(test_rsans rsans-engine)
+target_compile_definitions(test_rsans PRIVATE RSANS_BINARY="$<TARGET_FILE:rsans-engine>")
 
 gtest_discover_tests(test_rsans)

@@ -42,7 +42,7 @@ jobs:
     - name: Build engine
       run: |
         cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=Release
-        cmake --build ${{github.workspace}}/build --target rsans
+        cmake --build ${{github.workspace}}/build --target rsans-engine
 
     - name: Install frontend packages
       working-directory: gui

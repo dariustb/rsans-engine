@@ -1,4 +1,4 @@
-// How the app talks to the engine. The events are those `rsans --json` prints
+// How the app talks to the engine. The events are those `rsans-engine --json` prints
 // (see "Machine-readable output" in the readme).
 
 import { isTauri } from "@tauri-apps/api/core";

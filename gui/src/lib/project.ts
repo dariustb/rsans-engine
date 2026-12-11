@@ -71,7 +71,7 @@ export function defaultProject(): ProjectFile {
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
 // Mirrors the engine's checks, with its messages, so the form can respond as
-// you type. It can't tell whether files exist: `rsans validate` replaces this
+// you type. It can't tell whether files exist: `rsans-engine validate` replaces this
 // once the engine is connected.
 export const REQUIRED = "is required";
 

@@ -1,11 +1,11 @@
-//! Runs the engine, the `rsans` sidecar, one step at a time.
+//! Runs the engine, the `rsans-engine` sidecar, one step at a time.
 //!
 //! The project goes to the engine as a file and comes back as one. While the
-//! step runs, every line `rsans --json` prints is passed to the frontend as it
+//! step runs, every line `rsans-engine --json` prints is passed to the frontend as it
 //! arrives (see "Machine-readable output" in the engine's readme).
 //!
 //! Each run gets its own process group, which ffmpeg joins, so pausing stops
-//! both. Cancelling sends SIGTERM to rsans alone: it stops ffmpeg and deletes
+//! both. Cancelling sends SIGTERM to rsans-engine alone: it stops ffmpeg and deletes
 //! its partial files itself.
 
 use std::collections::HashMap;
@@ -24,9 +24,9 @@ use tauri::ipc::Channel;
 use crate::settings::expand_home;
 
 /// The engine's name, as `bundle.externalBin` installs it beside the app.
-const ENGINE: &str = "rsans";
+const ENGINE: &str = "rsans-engine";
 
-/// The exit code rsans uses for a step stopped by a signal.
+/// The exit code rsans-engine uses for a step stopped by a signal.
 const EXIT_CANCELLED: i32 = 130;
 
 /// How long closing the app waits for running steps to clean up.
@@ -145,7 +145,7 @@ fn error_event(message: String) -> Value {
     json!({ "event": "error", "message": message, "errors": [] })
 }
 
-/// Passes each event rsans prints to `on_event`, and says whether one of them
+/// Passes each event rsans-engine prints to `on_event`, and says whether one of them
 /// ended the run (an error or a cancel).
 fn forward_events(stdout: impl Read, on_event: &Channel<Value>) -> bool {
     let mut ended = false;
@@ -222,7 +222,7 @@ fn run_process(runs: &Runs, engine: &Path, run_id: &str, job: &Job, on_event: &C
         }
     }
 
-    // With --json rsans writes nothing to stderr, so anything there is from a crash
+    // With --json rsans-engine writes nothing to stderr, so anything there is from a crash
     let stderr = child.stderr.take().map(|mut stream| {
         std::thread::spawn(move || {
             let mut text = String::new();
@@ -246,7 +246,7 @@ fn run_process(runs: &Runs, engine: &Path, run_id: &str, job: &Job, on_event: &C
         };
     }
     if !ended {
-        // A cancel that arrives as rsans starts can end it before it's ready to
+        // A cancel that arrives as rsans-engine starts can end it before it's ready to
         // clean up, by the signal itself rather than with its exit code
         let _ = on_event.send(if cancelled || status.code() == Some(EXIT_CANCELLED) {
             json!({ "event": "cancelled" })
@@ -313,7 +313,7 @@ mod tests {
 
     /// The engine CMake builds, which build.rs also bundles
     fn engine() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../build/engine/rsans")
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../build/engine/rsans-engine")
     }
 
     fn project(cmudict: &Path, words: &[&str]) -> Value {

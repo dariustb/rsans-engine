@@ -122,7 +122,7 @@ mod tests {
     }
 
     fn engine() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../build/engine/rsans")
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../build/engine/rsans-engine")
     }
 
     fn project() -> Value {

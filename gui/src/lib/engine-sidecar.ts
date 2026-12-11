@@ -1,6 +1,6 @@
-// The real engine: the `rsans` sidecar, run by the Rust backend (src-tauri/src/engine.rs).
+// The real engine: the `rsans-engine` sidecar, run by the Rust backend (src-tauri/src/engine.rs).
 // Each step hands it the project and gets back the one it produced, with the
-// events `rsans --json` prints passed along as they arrive.
+// events `rsans-engine --json` prints passed along as they arrive.
 
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { Engine, EngineEvent, EngineRun } from "./engine";

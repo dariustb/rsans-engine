@@ -7,7 +7,7 @@
 
 namespace {
 
-// Builds a mutable argv from strings, with "rsans" as the program name
+// Builds a mutable argv from strings, with "rsans-engine" as the program name
 class Argv {
   private:
     std::vector<std::string> d_args;
@@ -15,7 +15,7 @@ class Argv {
 
   public:
     explicit Argv(std::vector<std::string> args) : d_args(std::move(args)) {
-        d_args.insert(d_args.begin(), "rsans");
+        d_args.insert(d_args.begin(), "rsans-engine");
         for (std::string& arg : d_args) {
             d_pointers.push_back(arg.data());
         }
