@@ -88,7 +88,7 @@
 <div class="flex flex-1 flex-col">
   <!-- The grain is pinned to the window, so this background lines up with the area's own -->
   <div bind:clientHeight={barHeight} class="sticky top-0 z-10 flex flex-col gap-3 bg-grain pt-3 pb-2">
-    <p class="select-none pl-[3.75rem] text-[0.8846rem] text-faint">
+    <p class="select-none text-[0.8846rem] text-faint">
       Arrow keys move · Enter edits · A or B adds after or before · Delete removes · Space plays from the word
     </p>
     {@render toolbar?.()}
