@@ -128,6 +128,12 @@ ProjectData::ProjectData(const std::string& jsonContent) {
         header.artist = headerJson.at("artist").get<std::string>();
         header.artistSize = headerJson.at("artistSize").get<int>();
         header.media = headerJson.at("media").get<std::string>();
+        if (headerJson.contains("mediaHeight") && !headerJson.at("mediaHeight").is_null()) {
+            header.mediaHeight = headerJson.at("mediaHeight").get<int>();
+        }
+        if (headerJson.contains("mediaOffset") && !headerJson.at("mediaOffset").is_null()) {
+            header.mediaOffset = headerJson.at("mediaOffset").get<int>();
+        }
 
         const json& audioJson = j.at("audio");
         audio.path = audioJson.at("path").get<std::string>();
@@ -188,6 +194,12 @@ std::string ProjectData::toJson() const {
     j["header"]["artist"] = header.artist;
     j["header"]["artistSize"] = header.artistSize;
     j["header"]["media"] = header.media;
+    if (header.mediaHeight != 0) {
+        j["header"]["mediaHeight"] = header.mediaHeight;  // Optional: older projects don't have it
+    }
+    if (header.mediaOffset != 0) {
+        j["header"]["mediaOffset"] = header.mediaOffset;
+    }
 
     j["audio"]["path"] = audio.path;
     j["audio"]["length"] = audio.length;
@@ -288,6 +300,14 @@ void checkHeader(const ProjectData& p, Validator& v) {
     // Only images are supported as the cover (not video)
     if (isExistingFile(p.header.media) && !isReadableImage(p.header.media)) {
         v.addError("header.media", "must be a PNG, JPEG, BMP, GIF or TGA image");
+    }
+    if (p.header.mediaHeight < 0) {
+        v.addError("header.mediaHeight", "must not be negative");
+    } else if (p.video.height > 0 && p.header.mediaHeight > p.video.height) {
+        v.addError("header.mediaHeight", "must not be more than the video's height");
+    }
+    if (p.header.mediaOffset < 0) {
+        v.addError("header.mediaOffset", "must not be negative");
     }
 }
 

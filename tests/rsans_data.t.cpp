@@ -1403,3 +1403,124 @@ TEST(ProjectFileTest, LeavesBadColorForValidationGivenColorTooShortToParse) {
     }
     EXPECT_TRUE(reported);
 }
+
+TEST(ProjectDataTest, ProjectDataConstructorParsesMediaHeightGivenOne) {
+    // Given
+    const std::string inputJson = R"({
+        "header": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "title": "T", "titleSize": 64, "artist": "A", "artistSize": 36, "media": "c.png", "mediaHeight": 700},
+        "audio": {"path": "test.wav", "length": 10},
+        "video": {"width": 1080, "height": 1920, "background": "#000000"},
+        "layout": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "fontSize": 48, "lineHeight": 60},
+        "model": {"path": "models/base.bin"},
+        "colorSwatch": [],
+        "tokens": []
+    })";
+
+    // When
+    const ProjectData data(inputJson);
+    const json j = json::parse(data.toJson());
+
+    // Then
+    EXPECT_EQ(data.header.mediaHeight, 700);
+    EXPECT_EQ(j["header"]["mediaHeight"], 700);
+}
+
+TEST(ProjectDataTest, ToJsonOmitsMediaHeightGivenNone) {
+    // Given: a project from before mediaHeight existed
+    const std::string inputJson = R"({
+        "header": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "title": "T", "titleSize": 64, "artist": "A", "artistSize": 36, "media": "c.png"},
+        "audio": {"path": "test.wav", "length": 10},
+        "video": {"width": 1080, "height": 1920, "background": "#000000"},
+        "layout": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "fontSize": 48, "lineHeight": 60},
+        "model": {"path": "models/base.bin"},
+        "colorSwatch": [],
+        "tokens": []
+    })";
+
+    // When
+    const ProjectData data(inputJson);
+    const json j = json::parse(data.toJson());
+
+    // Then
+    EXPECT_EQ(data.header.mediaHeight, 0);
+    EXPECT_FALSE(j["header"].contains("mediaHeight"));
+}
+
+TEST(ProjectDataTest, ProjectDataConstructorParsesMediaOffsetGivenOne) {
+    // Given
+    const std::string inputJson = R"({
+        "header": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "title": "T", "titleSize": 64, "artist": "A", "artistSize": 36, "media": "c.png", "mediaHeight": 700, "mediaOffset": 120},
+        "audio": {"path": "test.wav", "length": 10},
+        "video": {"width": 1080, "height": 1920, "background": "#000000"},
+        "layout": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "fontSize": 48, "lineHeight": 60},
+        "model": {"path": "models/base.bin"},
+        "colorSwatch": [],
+        "tokens": []
+    })";
+
+    // When
+    const ProjectData data(inputJson);
+    const json j = json::parse(data.toJson());
+
+    // Then
+    EXPECT_EQ(data.header.mediaOffset, 120);
+    EXPECT_EQ(j["header"]["mediaOffset"], 120);
+}
+
+TEST(ProjectDataTest, ToJsonOmitsMediaOffsetGivenNone) {
+    // Given
+    const std::string inputJson = R"({
+        "header": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "title": "T", "titleSize": 64, "artist": "A", "artistSize": 36, "media": "c.png", "mediaHeight": 700},
+        "audio": {"path": "test.wav", "length": 10},
+        "video": {"width": 1080, "height": 1920, "background": "#000000"},
+        "layout": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "fontSize": 48, "lineHeight": 60},
+        "model": {"path": "models/base.bin"},
+        "colorSwatch": [],
+        "tokens": []
+    })";
+
+    // When
+    const ProjectData data(inputJson);
+    const json j = json::parse(data.toJson());
+
+    // Then
+    EXPECT_EQ(data.header.mediaOffset, 0);
+    EXPECT_FALSE(j["header"].contains("mediaOffset"));
+}
+
+TEST_F(ProjectValidationTest, ReportsNegativeMediaHeightAndOffset) {
+    // Given
+    project.header.mediaHeight = -1;
+    project.header.mediaOffset = -1;
+
+    // When
+    const std::vector<ValidationError> errors = project.validate();
+
+    // Then
+    EXPECT_TRUE(hasErrorFor(errors, "header.mediaHeight"));
+    EXPECT_TRUE(hasErrorFor(errors, "header.mediaOffset"));
+}
+
+TEST_F(ProjectValidationTest, ReportsMediaHeightTallerThanVideo) {
+    // Given
+    project.header.mediaHeight = 1921;
+
+    // When
+    const std::vector<ValidationError> errors = project.validate();
+
+    // Then
+    EXPECT_TRUE(hasErrorFor(errors, "header.mediaHeight"));
+}
+
+TEST_F(ProjectValidationTest, AcceptsMediaHeightAndOffsetInRange) {
+    // Given
+    project.header.mediaHeight = 1920;
+    project.header.mediaOffset = 300;
+
+    // When
+    const std::vector<ValidationError> errors = project.validate();
+
+    // Then
+    EXPECT_FALSE(hasErrorFor(errors, "header.mediaHeight"));
+    EXPECT_FALSE(hasErrorFor(errors, "header.mediaOffset"));
+}

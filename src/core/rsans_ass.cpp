@@ -105,7 +105,10 @@ Ass::Ass(const ProjectData& data)
     
     d_fontHeight = renderAssHeight(StyleName::LyricText);
     d_leftMargin = 50.0;  // TODO: Get left & top Margin to project.json instead
-    d_topMargin  = 75.0 + static_cast<int>(mediaHeight * static_cast<double>(d_data.video.width) / mediaWidth);
+    d_mediaBottom = d_data.header.mediaHeight > 0
+        ? d_data.header.mediaHeight
+        : static_cast<int>(mediaHeight * static_cast<double>(d_data.video.width) / mediaWidth);
+    d_topMargin  = 75.0 + d_mediaBottom;
 
     // Set up ASS file stuff
     buildScriptInfo(d_ss);
@@ -242,9 +245,6 @@ void Ass::buildEventInfo(std::ostringstream& ss) {
 }
 
 void Ass::buildHeaderLabel(std::ostringstream& ss) {
-    int mediaWidth, mediaHeight, mediaChannels;
-    stbi_info(d_data.header.media.c_str(), &mediaWidth, &mediaHeight, &mediaChannels);
-    
     const int titleWidth   = renderAssWidth(d_data.header.title, StyleName::HeaderTitle);
     const int artistWidth  = renderAssWidth(d_data.header.artist, StyleName::HeaderArtist);
     const int titleHeight  = renderAssHeight(StyleName::HeaderTitle);
@@ -252,7 +252,7 @@ void Ass::buildHeaderLabel(std::ostringstream& ss) {
     
     const int audioLengthMs = d_data.audio.length * 1000;
     const int centerOfVideoX = d_data.video.width / 2;
-    const int bottomOfMediaY = static_cast<int>(mediaHeight * (static_cast<double>(d_data.video.width) / mediaWidth));
+    const int bottomOfMediaY = d_mediaBottom;
     const int padding = 200; // TODO: add padding to project.json instead
     const int headerTopY = bottomOfMediaY - titleHeight;
     const int headerLeftX = centerOfVideoX - ((std::max(titleWidth, artistWidth) + padding)/2);

@@ -109,8 +109,14 @@ int executeFfmpegBuild(const ProjectData& data,
 
     std::ostringstream filterGraph;
     filterGraph << "movie=" << escapeFilterValue(data.header.media) << ","
-                << "scale=" << data.video.width << ":-1"
-                << "[cover];[0:v][cover]"
+                << "scale=" << data.video.width << ":-1";
+    if (data.header.mediaHeight > 0) {
+        // The cover stops where the lyrics begin, moved up by the offset but no
+        // further than its bottom. Quoted: the commas are part of min().
+        filterGraph << ",crop=iw:'min(ih," << data.header.mediaHeight << ")'"
+                    << ":0:'min(" << data.header.mediaOffset << ",ih-oh)'";
+    }
+    filterGraph << "[cover];[0:v][cover]"
                 << "overlay=0:0,"
                 << "subtitles=" << escapeFilterValue(assPath)
                 << ":fontsdir=" << escapeFilterValue(fontsDir);

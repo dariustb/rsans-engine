@@ -40,6 +40,7 @@ class Ass {
 
     int d_fontHeight;
     double d_topMargin;
+    int d_mediaBottom;  // Where the cover ends: the header sits on it and the lyrics start below
     double d_leftMargin;
 
     std::ostringstream d_ss;

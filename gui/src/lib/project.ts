@@ -18,6 +18,12 @@ export interface ProjectFile {
     artist: string;
     artistSize: number;
     media: string;
+    // Where the cover ends and the lyrics begin, in video pixels. Left out for
+    // the cover's own height when it fills the width.
+    mediaHeight?: number;
+    // How far the cover is moved up within that height when it's taller, in
+    // video pixels. Left out for none.
+    mediaOffset?: number;
   };
   audio: { path: string; length: number | null };
   video: { width: number; height: number; background: string };
@@ -107,6 +113,16 @@ function checkVisuals(p: ProjectFile, errors: ValidationError[]) {
   checkPositive(errors, "header.artistSize", p.header.artistSize);
   checkFont(errors, "header", p.header);
   checkRequired(errors, "header.media", p.header.media);
+  if (p.header.mediaHeight !== undefined) {
+    if (p.header.mediaHeight < 0) {
+      errors.push({ field: "header.mediaHeight", message: "must not be negative" });
+    } else if (p.video.height > 0 && p.header.mediaHeight > p.video.height) {
+      errors.push({ field: "header.mediaHeight", message: "must not be more than the video's height" });
+    }
+  }
+  if (p.header.mediaOffset !== undefined && p.header.mediaOffset < 0) {
+    errors.push({ field: "header.mediaOffset", message: "must not be negative" });
+  }
   checkPositive(errors, "video.width", p.video.width);
   checkEven(errors, "video.width", p.video.width);
   checkPositive(errors, "video.height", p.video.height);

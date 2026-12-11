@@ -119,6 +119,109 @@
   const lineHeight = $derived((layout?.fontSize ?? 48) * FONT_HEIGHT);
   const titleHeight = $derived((header?.titleSize ?? 64) * FONT_HEIGHT);
 
+  // The border between the cover and the lyrics. The header sits on it, the
+  // cover is cut off at it and the lyrics start below it, as in the video.
+  const mediaBottom = $derived(header?.mediaHeight || coverHeight);
+  const minBottom = $derived(Math.ceil(titleHeight)); // Keeps the header's top in the frame
+  const SNAP_PX = 6; // Screen pixels from the cover's own height that snap back to it
+
+  // An image taller than the space above the border can be moved up within it,
+  // as far as its bottom meeting the border. The placeholder can't be.
+  const coverOverflow = $derived(cover ? Math.max(0, coverHeight - mediaBottom) : 0);
+  const mediaOffset = $derived(Math.min(header?.mediaOffset ?? 0, coverOverflow));
+
+  function setMediaOffset(value: number, overflow = coverOverflow) {
+    if (!ws.project) {
+      return;
+    }
+    const clamped = Math.round(Math.min(overflow, Math.max(0, value)));
+    if (clamped === 0) {
+      delete ws.project.header.mediaOffset;
+    } else {
+      ws.project.header.mediaOffset = clamped;
+    }
+  }
+
+  function setMediaBottom(value: number) {
+    if (!ws.project) {
+      return;
+    }
+    const clamped = Math.round(Math.min(height, Math.max(minBottom, value)));
+    if (Math.abs(clamped - coverHeight) * scale <= SNAP_PX) {
+      // Follows the cover again if it's changed, which then shows whole
+      delete ws.project.header.mediaHeight;
+      delete ws.project.header.mediaOffset;
+    } else {
+      ws.project.header.mediaHeight = clamped;
+      // Keeps what's shown, so moving the border back down doesn't bring back an old position
+      if (cover && (ws.project.header.mediaOffset ?? 0) > coverHeight - clamped) {
+        setMediaOffset(coverHeight - clamped, Math.max(0, coverHeight - clamped));
+      }
+    }
+  }
+
+  let frame = $state<HTMLDivElement>();
+  let dragging = $state<"border" | "cover" | null>(null);
+  let grabY = 0; // Where it was grabbed, in video pixels, so nothing jumps to the pointer
+  let grabValue = 0; // The border or offset then
+
+  function pointerY(event: PointerEvent): number {
+    const top = frame?.getBoundingClientRect().top ?? 0;
+    return (event.clientY - top) / scale;
+  }
+
+  function startDrag(event: PointerEvent, what: "border" | "cover") {
+    if (event.button !== 0 || !scale) {
+      return;
+    }
+    event.preventDefault();
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    (event.currentTarget as HTMLElement).focus();
+    grabY = pointerY(event);
+    grabValue = what === "border" ? mediaBottom : mediaOffset;
+    dragging = what;
+  }
+
+  function drag(event: PointerEvent) {
+    const moved = pointerY(event) - grabY;
+    if (dragging === "border") {
+      setMediaBottom(grabValue + moved);
+    } else if (dragging === "cover") {
+      setMediaOffset(grabValue - moved); // Dragging down shows more of the top
+    }
+  }
+
+  function onCoverKeydown(event: KeyboardEvent) {
+    const step = event.shiftKey ? 50 : 10;
+    const moves: Record<string, () => number> = {
+      ArrowUp: () => mediaOffset + step,
+      ArrowDown: () => mediaOffset - step,
+      Home: () => 0,
+      End: () => coverOverflow,
+    };
+    if (event.key in moves) {
+      event.preventDefault();
+      setMediaOffset(moves[event.key]());
+    }
+  }
+
+  function onBorderKeydown(event: KeyboardEvent) {
+    const step = event.shiftKey ? 50 : 10;
+    const moves: Record<string, () => number> = {
+      ArrowUp: () => mediaBottom - step,
+      ArrowDown: () => mediaBottom + step,
+      Home: () => minBottom,
+      End: () => height,
+    };
+    if (event.key in moves) {
+      event.preventDefault();
+      setMediaBottom(moves[event.key]());
+    } else if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault();
+      setMediaBottom(coverHeight);
+    }
+  }
+
   // In the video, a word's color comes on when it's sung and stays on
   function highlight(token: Token): string | undefined {
     if (token.rhymeIndex === null || ws.playheadMs < token.startMs || !ws.project) {
@@ -135,7 +238,7 @@
   </div>
   <div class="flex min-h-0 flex-1 items-center justify-center p-3">
     <div bind:clientWidth={boxWidth} bind:clientHeight={boxHeight} class="flex h-full w-full items-center justify-center overflow-hidden">
-      <div class="relative overflow-hidden shadow-lg ring-1 ring-black/40" style:width="{width * scale}px" style:height="{height * scale}px">
+      <div bind:this={frame} class="relative overflow-hidden shadow-lg ring-1 ring-black/40" style:width="{width * scale}px" style:height="{height * scale}px">
         <div
           class="absolute left-0 top-0 origin-top-left overflow-hidden"
           style:width="{width}px"
@@ -145,11 +248,20 @@
         >
           {#if ws.project}
             {#if cover}
-              <img class="absolute inset-x-0 top-0 max-w-none" src={cover.url} alt="" style:width="{width}px" style:height="{coverHeight}px" />
+              <div class="absolute inset-x-0 top-0 overflow-hidden" style:height="{Math.min(mediaBottom, coverHeight)}px">
+                <img
+                  class="max-w-none"
+                  src={cover.url}
+                  alt=""
+                  style:width="{width}px"
+                  style:height="{coverHeight}px"
+                  style:transform="translateY(-{mediaOffset}px)"
+                />
+              </div>
             {:else}
               <div
                 class="absolute inset-x-0 top-0 flex items-center justify-center text-[#7d8087]"
-                style:height="{coverHeight}px"
+                style:height="{mediaBottom}px"
                 style:background="repeating-linear-gradient(45deg, #3a3d44 0 40px, #33363c 40px 80px)"
                 style:font-size="{width * 0.035}px"
               >
@@ -159,7 +271,7 @@
 
             <div
               class="absolute left-1/2 -translate-x-1/2 whitespace-nowrap bg-accent text-center text-black"
-              style:top="{coverHeight - titleHeight}px"
+              style:top="{mediaBottom - titleHeight}px"
               style:padding="0 {HEADER_PADDING}px"
               style:font-family={headerFont.family}
               style:font-weight={headerFont.weight}
@@ -171,7 +283,7 @@
             <div
               class="absolute whitespace-pre text-black"
               style:left="{LEFT_MARGIN}px"
-              style:top="{coverHeight + LYRICS_GAP}px"
+              style:top="{mediaBottom + LYRICS_GAP}px"
               style:font-family={lyricsFont.family}
               style:font-weight={lyricsFont.weight}
               style:font-size="{layout?.fontSize}px"
@@ -183,6 +295,58 @@
             </div>
           {/if}
         </div>
+
+        {#if ws.project && scale && coverOverflow > 0}
+          <div
+            role="slider"
+            tabindex="0"
+            aria-label="Position of the cover"
+            aria-orientation="vertical"
+            aria-valuemin={0}
+            aria-valuemax={Math.round(coverOverflow)}
+            aria-valuenow={Math.round(mediaOffset)}
+            aria-valuetext="Moved up {Math.round(mediaOffset)} pixels"
+            title="Drag to move the cover up or down. Double-click to show its top."
+            class="absolute inset-x-0 top-0 touch-none focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent
+              {dragging === 'cover' ? 'cursor-grabbing' : 'cursor-grab'}"
+            style:height="{mediaBottom * scale}px"
+            onpointerdown={(event) => startDrag(event, "cover")}
+            onpointermove={drag}
+            onpointerup={() => (dragging = null)}
+            onpointercancel={() => (dragging = null)}
+            ondblclick={() => setMediaOffset(0)}
+            onkeydown={onCoverKeydown}
+          ></div>
+        {/if}
+
+        {#if ws.project && scale}
+          <!-- Outside the scaled frame, so they stay easy to grab however small the preview is.
+               The border comes last, to be on top where the two meet. -->
+          <div
+            role="slider"
+            tabindex="0"
+            aria-label="Border between the cover and the lyrics"
+            aria-orientation="vertical"
+            aria-valuemin={minBottom}
+            aria-valuemax={height}
+            aria-valuenow={Math.round(mediaBottom)}
+            aria-valuetext="{Math.round(mediaBottom)} pixels from the top{header?.mediaHeight ? '' : ', the cover\'s own height'}"
+            title="Drag to move the border between the cover and the lyrics. Double-click to reset."
+            class="group absolute inset-x-0 h-3 -translate-y-1/2 cursor-row-resize touch-none focus:outline-none"
+            style:top="{mediaBottom * scale}px"
+            onpointerdown={(event) => startDrag(event, "border")}
+            onpointermove={drag}
+            onpointerup={() => (dragging = null)}
+            onpointercancel={() => (dragging = null)}
+            ondblclick={() => setMediaBottom(coverHeight)}
+            onkeydown={onBorderKeydown}
+          >
+            <div
+              class="pointer-events-none absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-accent transition-opacity
+                {dragging === 'border' ? 'opacity-100' : 'opacity-0 group-hover:opacity-70 group-focus-visible:opacity-100'}"
+            ></div>
+          </div>
+        {/if}
       </div>
     </div>
   </div>

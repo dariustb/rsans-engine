@@ -657,3 +657,33 @@ TEST(AssTest, AssConstructorIncludesEventsFormatLineGivenOutput) {
     // Then: [Events] section has the required Format line
     EXPECT_NE(ass.text().find("Format: Layer, Start, End, Style, Name,"), std::string::npos);
 }
+
+TEST(AssTest, AssConstructorPlacesHeaderAndLyricsAtMediaHeightGivenOne) {
+    // Given: the cover (square, so 1080 high) is cut off at 600
+    std::vector<Token> tokens = {
+        {1, "test", 0, 100, 0, std::nullopt}
+    };
+    ProjectData data = createTestProjectData(tokens);
+    data.header.mediaHeight = 600;
+
+    // When
+    const Ass ass(data);
+
+    // Then: the header sits on the border and the lyrics start 75 below it
+    EXPECT_NE(ass.text().find(",HeaderTitle,,0,0,0,,{\\pos(540,600)"), std::string::npos);
+    EXPECT_NE(ass.text().find(",LyricText,,0,0,0,,{\\pos(50,675)"), std::string::npos);
+}
+
+TEST(AssTest, AssConstructorPlacesHeaderAtCoverBottomGivenNoMediaHeight) {
+    // Given
+    std::vector<Token> tokens = {
+        {1, "test", 0, 100, 0, std::nullopt}
+    };
+    const ProjectData data = createTestProjectData(tokens);
+
+    // When
+    const Ass ass(data);
+
+    // Then: the square cover fills the 1080 width, so ends at 1080
+    EXPECT_NE(ass.text().find(",HeaderTitle,,0,0,0,,{\\pos(540,1080)"), std::string::npos);
+}

@@ -52,6 +52,12 @@ struct ProjectData {
         std::string artist;
         int artistSize = 0;
         std::string media;
+        // Where the cover ends and the lyrics begin, in video pixels from the
+        // top. 0 means the cover's own height when it fills the width.
+        int mediaHeight = 0;
+        // How far the cover is moved up within that height, in video pixels,
+        // when it's taller. Limited to its bottom meeting the border.
+        int mediaOffset = 0;
     } header;
 
     struct AudioData {
