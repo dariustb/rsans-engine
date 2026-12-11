@@ -97,7 +97,7 @@
   <!-- The grain is pinned to the window, so this background lines up with the area's own -->
   <div bind:clientHeight={barHeight} class="sticky top-0 z-10 flex flex-col gap-3 bg-grain pt-3 pb-2">
     <p class="select-none text-[0.8846rem] text-faint">
-      Arrow keys move · Alt+Up or Down moves to another line · Enter edits · A or B adds after or before · Delete removes · Space plays from the word
+      Arrow keys move · Alt+Up or Down moves to another line · S sets the start at the playhead · Enter edits · A or B adds after or before · Delete removes · Space plays from the word
     </p>
     {@render toolbar?.()}
   </div>
@@ -117,7 +117,7 @@
               style:scroll-margin-top="{barHeight + 8}px"
               tabindex={selected ? 0 : -1}
               aria-pressed={selected}
-              class="rounded-[3px] px-1 focus:outline-none
+              class="relative rounded-[3px] px-1 focus:outline-none
                 {selected ? 'ring-2 ring-accent' : ''}
                 {sung ? 'bg-fg! text-base!' : 'hover:bg-hover'}"
               style:background={mode === "rhymes" && color && !sung ? color : undefined}
@@ -126,6 +126,9 @@
               onclick={() => moveTo(index)}
             >
               {token.text || "(empty)"}
+              {#if token.anchored}
+                <span class="absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-focus ring-1 ring-base" title="Start set by hand"></span>
+              {/if}
             </button>
           {/each}
         </div>

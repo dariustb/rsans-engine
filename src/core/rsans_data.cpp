@@ -173,7 +173,7 @@ ProjectData::ProjectData(const std::string& jsonContent) {
                 ? std::optional<int>{}
                 : rhymeJson.get<int>();
 
-            const Token token(
+            Token token(
                 tokenJson.at("id").get<int>(),
                 tokenJson.at("text").get<std::string>(),
                 tokenJson.at("startMs").get<int>(),
@@ -181,6 +181,9 @@ ProjectData::ProjectData(const std::string& jsonContent) {
                 tokenJson.at("lineIndex").get<int>(),
                 tokenRhymeIndex
             );
+            if (tokenJson.contains("anchored") && tokenJson.at("anchored").is_boolean()) {
+                token.anchored = tokenJson.at("anchored").get<bool>();
+            }
 
             tokens.push_back(token);
         }
@@ -250,6 +253,9 @@ std::string ProjectData::toJson() const {
         tokenJson["rhymeIndex"] = token.rhymeIndex.has_value()
             ? json(token.rhymeIndex.value())
             : json(nullptr);
+        if (token.anchored) {
+            tokenJson["anchored"] = true;  // Optional: left out for words that aren't
+        }
         j["tokens"].push_back(tokenJson);
     }
 

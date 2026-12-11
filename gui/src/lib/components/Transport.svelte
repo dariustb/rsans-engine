@@ -172,8 +172,8 @@
             {@const color = token.rhymeIndex !== null ? groupColor(ws.project.colorSwatch, token.rhymeIndex) : null}
             <button
               tabindex="-1"
-              title={token.text}
-              class="absolute top-3 flex h-7 items-center overflow-hidden whitespace-nowrap rounded-[2px] px-1 text-[0.8077rem] {ws.selectedWord === index ? 'outline-2 outline-accent' : ''} {color ? '' : 'bg-hover text-fg'}"
+              title={token.anchored ? `${token.text} (start set by hand)` : token.text}
+              class="absolute top-3 flex h-7 items-center overflow-hidden whitespace-nowrap rounded-[2px] px-1 text-[0.8077rem] {ws.selectedWord === index ? 'outline-2 outline-accent' : ''} {color ? '' : 'bg-hover text-fg'} {token.anchored ? 'border-l-2 border-focus' : ''}"
               style:left="{(token.startMs / 1000) * pxPerSecond}px"
               style:width="{Math.max(((token.endMs - token.startMs) / 1000) * pxPerSecond, 2)}px"
               style:background={color}

@@ -28,6 +28,7 @@
       title: "On a word (Lyrics and Rhymes)",
       keys: [
         ["Arrow keys", "Move between words"],
+        ["S", "Set the word's start at the playhead, pinning it"],
         ["Alt+Up / Alt+Down", "Move the word to the line above / below"],
         ["Alt+Shift+Up / Down", "Put the word on a new line above / below"],
         ["Enter", "Edit the word"],

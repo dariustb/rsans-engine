@@ -67,6 +67,22 @@
       return;
     }
 
+    // S sets the selected word's start at the playhead, wherever the focus is on
+    // the word steps, so the timeline can be clicked to seek first
+    if (
+      event.key.toLowerCase() === "s" &&
+      !event.altKey &&
+      !event.shiftKey &&
+      !inField &&
+      ws.project &&
+      (ws.step === "lyrics" || ws.step === "rhymes") &&
+      ws.tokens.length > 0
+    ) {
+      event.preventDefault();
+      ws.setWordStartAtPlayhead();
+      return;
+    }
+
     // Space plays and pauses, unless it's doing its usual job here
     if (event.key === " " && !inField && !target.matches("button, summary, a")) {
       event.preventDefault();

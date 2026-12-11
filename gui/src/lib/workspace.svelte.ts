@@ -9,6 +9,7 @@ import { engine, type EngineEvent, type EngineRun } from "./engine";
 import { sampleProject } from "./engine-simulated";
 import {
   defaultProject,
+  formatTime,
   validateForAnalyze,
   validateForExport,
   validateForRhyme,
@@ -113,6 +114,33 @@ const SETTING_SAVE_DELAY_MS = 500;
 // Moving a word to another line. Lines are runs of words in time order, as the
 // engine reads them, so the words between it and the line break go with it.
 export type LineMove = "up" | "down" | "new-above" | "new-below";
+
+// Re-times words between two fixed points: first (whose start stays) and its
+// following words, from their old span [oldFrom, oldTo] to [newFrom, newTo].
+// Times are scaled, so they keep their spacing. If the words weren't in order
+// within the old span, as when they're badly out of sync, scaling would crush
+// some of them, so they're spread evenly instead. first's start is set by the caller.
+function fitBetween(first: Token, words: Token[], oldFrom: number, oldTo: number, newFrom: number, newTo: number) {
+  const span = newTo - newFrom;
+  const times = [oldFrom, ...words.flatMap((word) => [word.startMs, word.endMs]), oldTo];
+  const inOrder = oldTo > oldFrom && times.every((ms, i) => i === 0 || ms >= times[i - 1]);
+  if (inOrder) {
+    const scale = span / (oldTo - oldFrom);
+    const map = (ms: number) => Math.round(newFrom + (Math.min(Math.max(ms, oldFrom), oldTo) - oldFrom) * scale);
+    first.endMs = Math.max(first.startMs, map(first.endMs));
+    for (const word of words) {
+      word.startMs = map(word.startMs);
+      word.endMs = map(word.endMs);
+    }
+  } else {
+    const slot = span / (words.length + 1);
+    first.endMs = Math.round(newFrom + slot);
+    words.forEach((word, i) => {
+      word.startMs = Math.round(newFrom + (i + 1) * slot);
+      word.endMs = Math.round(newFrom + (i + 2) * slot);
+    });
+  }
+}
 
 export interface ConfirmRequest {
   title: string;
@@ -836,6 +864,78 @@ class Workspace {
     this.selectedWord = index;
     this.wordsChanged();
     return index;
+  }
+
+  // --- Syncing words by hand
+
+  // Sets a word's start where it's sung and pins it there as an anchor. The
+  // words between it and the anchors either side are stretched to fit, ends
+  // and all; past the last anchor they shift with it, and before the first
+  // they're only pushed back where they'd overlap.
+  anchorWordStart(index: number, startMs: number) {
+    const tokens = this.tokens;
+    const token = tokens[index];
+    if (!token || this.running) {
+      return;
+    }
+    const newStart = Math.round(Math.max(0, startMs));
+    const before = tokens.findLastIndex((t, i) => i < index && t.anchored);
+    const after = tokens.findIndex((t, i) => i > index && t.anchored);
+    if (before >= 0 && newStart <= tokens[before].startMs) {
+      this.notify(`That's before "${tokens[before].text}", set at ${formatTime(tokens[before].startMs, true)}. Clear that one first.`);
+      return;
+    }
+    if (after >= 0 && newStart >= tokens[after].startMs) {
+      this.notify(`That's after "${tokens[after].text}", set at ${formatTime(tokens[after].startMs, true)}. Clear that one first.`);
+      return;
+    }
+    const oldStart = token.startMs;
+    const songEnd = this.project?.audio.length ? this.durationMs : Number.POSITIVE_INFINITY;
+
+    // Before it: from the anchor behind to this word, or pushed back if there's none
+    if (before >= 0) {
+      const anchor = tokens[before];
+      const words = tokens.slice(before + 1, index);
+      fitBetween(anchor, words, anchor.startMs, oldStart, anchor.startMs, newStart);
+    } else {
+      let limit = newStart;
+      for (let i = index - 1; i >= 0 && tokens[i].endMs > limit; i--) {
+        const length = tokens[i].endMs - tokens[i].startMs;
+        tokens[i].endMs = limit;
+        tokens[i].startMs = Math.max(0, Math.min(tokens[i].startMs, limit - length));
+        limit = tokens[i].startMs;
+      }
+    }
+
+    // It and after it: up to the anchor ahead, or shifted along if there's none
+    if (after >= 0) {
+      const words = tokens.slice(index + 1, after);
+      token.startMs = newStart;
+      fitBetween(token, words, oldStart, tokens[after].startMs, newStart, tokens[after].startMs);
+    } else {
+      const shift = newStart - oldStart;
+      for (const t of tokens.slice(index)) {
+        t.startMs = Math.min(t.startMs + shift, songEnd);
+        t.endMs = Math.min(t.endMs + shift, songEnd);
+      }
+      token.startMs = newStart;
+    }
+
+    token.anchored = true;
+    this.exported = false;
+  }
+
+  // At the playhead, as heard: playing, or stopped where the word begins
+  setWordStartAtPlayhead(index = this.selectedWord) {
+    this.anchorWordStart(index, this.playheadMs);
+  }
+
+  // Lets syncing move the word again
+  clearAnchor(index: number) {
+    const token = this.tokens[index];
+    if (token && !this.running) {
+      delete token.anchored;
+    }
   }
 
   // The words of the line a word is on: from start up to, not including, end

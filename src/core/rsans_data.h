@@ -12,6 +12,8 @@ struct Token {
     int endMs;
     int lineIndex;
     std::optional<int> rhymeIndex;
+    // Its start was set by hand, so syncing other words never moves it
+    bool anchored = false;
 
     Token() = delete;
     Token(

@@ -120,7 +120,23 @@
         {@render wordCard()}
 
         <div>
-          <h3 class="mb-1 text-dim">Timing</h3>
+          <div class="mb-1 flex items-center gap-2">
+            <h3 class="text-dim">Timing</h3>
+            {#if token.anchored}
+              <span class="flex items-center gap-1 text-[0.8846rem] text-focus">
+                <span class="size-1.5 rounded-full bg-focus"></span>
+                Set by hand
+              </span>
+              <button
+                class="ml-auto text-[0.8846rem] text-dim enabled:hover:text-fg"
+                disabled={ws.running}
+                title="Let syncing other words move this one again"
+                onclick={() => ws.clearAnchor(ws.selectedWord)}
+              >
+                Clear
+              </button>
+            {/if}
+          </div>
           {#each NUDGES as nudge (nudge.id)}
             <div class="flex items-center justify-between py-0.5">
               <span class="w-12">{nudge.label}</span>
@@ -138,6 +154,14 @@
           <button class="btn mt-1.5 w-full" onclick={() => ws.playFromWordOrStop()}>
             <Icon name={ws.playback === "playing" ? "stop" : "play"} size={12} />
             {ws.playback === "playing" ? "Stop" : "Listen from here"}
+          </button>
+          <button
+            class="btn mt-1.5 w-full"
+            disabled={ws.running}
+            title="S. Pins the word there; the words between it and other pinned words are stretched to fit."
+            onclick={() => ws.setWordStartAtPlayhead()}
+          >
+            Set start at playhead ({formatTime(ws.playheadMs, true)})
           </button>
         </div>
 
