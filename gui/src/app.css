@@ -37,6 +37,9 @@
      panel that shows the grain. */
   --glow-pink: 236 102 170;
   --glow-blue: 84 132 255;
+  /* The glow's pink, deep enough for white text, for main buttons */
+  --button-pink: #c44086;
+  --button-pink-hover: #c8428a; /* Lighter, still about 4.5:1 */
   --grain-layers:
     var(--grain),
     radial-gradient(55% 60% at 10% 12%, rgb(var(--glow-pink) / 0.14), transparent 70%),
@@ -122,14 +125,17 @@
   .btn:disabled {
     opacity: 0.45;
   }
+  /* The main action: the pink of the glow behind the workspace, deeper than the
+     glow itself so white text on it is easy to read (about 4.8:1) */
   .btn-primary {
-    border-color: var(--color-accent);
-    background: var(--color-accent);
-    color: var(--color-on-accent);
+    border-color: var(--button-pink);
+    background: var(--button-pink);
+    color: #ffffff;
     font-weight: 600;
   }
   .btn-primary:hover:not(:disabled) {
-    background: var(--color-accent-strong);
+    border-color: var(--button-pink-hover);
+    background: var(--button-pink-hover);
   }
   .btn-icon {
     width: 1.9rem;
@@ -137,9 +143,9 @@
   }
   /* The chosen one of a set of options, like the lyrics' alignment */
   .btn[aria-pressed="true"] {
-    border-color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 18%, var(--color-raised));
-    color: var(--color-accent-strong);
+    border-color: rgb(var(--glow-pink) / 0.7);
+    background: color-mix(in srgb, rgb(var(--glow-pink)) 20%, var(--color-raised));
+    color: #f3d5e6;
   }
 
   .input {
