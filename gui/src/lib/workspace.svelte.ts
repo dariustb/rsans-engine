@@ -145,7 +145,7 @@ function baseName(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
-function folderOf(path: string): string | null {
+export function folderOf(path: string): string | null {
   const slash = path.lastIndexOf("/");
   return path.startsWith("/") && slash >= 0 ? path.slice(0, slash) || "/" : null;
 }
@@ -213,7 +213,18 @@ class Workspace {
   lineCount = $derived(new Set(this.tokens.map((t) => t.lineIndex)).size);
   hasRhymes = $derived(this.tokens.some((t) => t.rhymeIndex !== null));
 
-  analyzeErrors = $derived(this.project ? validateForAnalyze(this.project) : []);
+  // The project's model, if it's one whisper.cpp offers
+  chosenModel = $derived(this.project ? (this.models.find((m) => m.path === this.project?.model.path) ?? null) : null);
+  analyzeErrors = $derived.by(() => {
+    if (!this.project) {
+      return [];
+    }
+    const errors = validateForAnalyze(this.project);
+    if (this.chosenModel && !this.chosenModel.installed) {
+      errors.push({ field: "model.path", message: "isn't installed yet; download it first" });
+    }
+    return errors;
+  });
   rhymeErrors = $derived(this.project ? validateForRhyme(this.project) : []);
   exportErrors = $derived(this.project ? validateForExport(this.project) : []);
 
@@ -884,27 +895,25 @@ class Workspace {
 
   modelDownloading = $derived(this.download?.status === "running");
 
-  // Uses an installed model, or offers to download one that isn't
+  // Uses a model, installed or not: one that isn't can then be downloaded
   chooseModel(name: string) {
     const model = this.models.find((m) => m.name === name);
-    if (!model || !this.project) {
-      return;
-    }
-    if (model.installed) {
+    if (model && this.project) {
       this.project.model.path = model.path;
+    }
+  }
+
+  // Downloads the project's model with whisper.cpp's download script, when it isn't installed
+  downloadChosenModel() {
+    const model = this.chosenModel;
+    if (!model || model.installed) {
       return;
     }
     if (this.modelDownloading) {
       this.notify("Wait for the model that's downloading, or cancel it first.");
       return;
     }
-    const size = model.sizeBytes === null ? "" : ` (${model.sizeEstimated ? "about " : ""}${formatSize(model.sizeBytes)})`;
-    this.confirm = {
-      title: `Download ${model.name}?`,
-      body: `${model.name} isn't installed. Downloading it${size} with whisper.cpp's download script puts it in ${folderOf(model.path) ?? "the whisper.cpp models folder"}.`,
-      confirmLabel: "Download",
-      action: () => void this.downloadModel(model),
-    };
+    void this.downloadModel(model);
   }
 
   private async downloadModel(model: WhisperModel) {

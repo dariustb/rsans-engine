@@ -5,7 +5,7 @@
   import PathInput from "#lib/components/PathInput.svelte";
   import { sampleProject } from "#lib/engine-simulated.ts";
   import { DEFAULT_HEADER_BACKGROUND, defaultProject, type ProjectFile } from "#lib/project.ts";
-  import { modelLabel, ws } from "#lib/workspace.svelte.ts";
+  import { folderOf, formatSize, modelLabel, ws } from "#lib/workspace.svelte.ts";
 
   const project = $derived(ws.project as ProjectFile);
 
@@ -15,7 +15,7 @@
   // The models offered: whisper.cpp's main ones, or all with "Show all", and
   // always the project's own
   let showAllModels = $state(false);
-  const chosenModel = $derived(ws.models.find((model) => model.path === project.model.path) ?? null);
+  const chosenModel = $derived(ws.chosenModel);
   const offeredModels = $derived(ws.models.filter((model) => showAllModels || model.main || model === chosenModel));
 
   const IMAGE = { name: "Images", extensions: ["png", "jpg", "jpeg", "bmp", "gif", "tga"] };
@@ -91,7 +91,7 @@
   <div class="grid content-start gap-3">
     <section class={SECTION}>
       <h2 class={HEADING}>Transcription</h2>
-      <Field label="Whisper model" field="model.path" hint="Larger models are more accurate but slower. ✓ marks the ones installed.">
+      <Field label="Whisper model" field="model.path" hint="Larger models are more accurate but slower.">
         {#snippet children({ id, invalid, describedBy })}
           <!-- The path goes onto its own line when there isn't room for both -->
           <div class="flex flex-wrap items-center gap-1.5">
@@ -105,7 +105,7 @@
                 if (select.value) {
                   ws.chooseModel(select.value);
                 }
-                // Stays on the project's model until one is chosen (a download may be declined)
+                // "Other file" stays on the project's model: its path is chosen in the box beside
                 select.value = chosenModel?.name ?? "";
               }}
             >
@@ -114,6 +114,18 @@
                 <option value={model.name}>{modelLabel(model)}</option>
               {/each}
             </select>
+            {#if chosenModel && !chosenModel.installed && !(ws.modelDownloading && ws.download?.name === chosenModel.name)}
+              <button
+                class="btn btn-primary shrink-0"
+                disabled={ws.modelDownloading}
+                title={ws.modelDownloading
+                  ? "Wait for the model that's downloading, or cancel it first"
+                  : `Download ${chosenModel.name} into ${folderOf(chosenModel.path) ?? "the whisper.cpp models folder"}`}
+                onclick={() => ws.downloadChosenModel()}
+              >
+                Download{chosenModel.sizeBytes === null ? "" : ` (${chosenModel.sizeEstimated ? "~" : ""}${formatSize(chosenModel.sizeBytes)})`}
+              </button>
+            {/if}
             <div class="flex min-w-64 grow">
               <PathInput {id} {invalid} {describedBy} placeholder={sample.model.path} title="Choose a Whisper model" filter={{ name: "Whisper models", extensions: ["bin"] }} bind:value={project.model.path} />
             </div>
