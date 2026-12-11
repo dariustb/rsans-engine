@@ -1,6 +1,7 @@
 <!-- Project Shields -->
 ![GitHub repo size][repo-size]
-[![Gtest][gtest-svg]][gtest-url]
+[![Engine][engine-svg]][engine-url]
+[![GUI][gui-svg]][gui-url]
 [![codecov][codecov-svg]][codecov-url]
 
 <!-- Readme Text -->
@@ -292,7 +293,9 @@ Tests that run FFmpeg are skipped if `ffmpeg` is not on the `PATH`. The export t
 
 <!-- CI Test Badges -->
 [repo-size]:   https://img.shields.io/github/repo-size/dariustb/rsans-engine
-[gtest-svg]:   https://github.com/dariustb/rsans-engine/actions/workflows/gtest.yml/badge.svg
-[gtest-url]:   https://github.com/dariustb/rsans-engine/actions/workflows/gtest.yml
+[engine-svg]:  https://github.com/dariustb/rsans-engine/actions/workflows/engine.yml/badge.svg
+[engine-url]:  https://github.com/dariustb/rsans-engine/actions/workflows/engine.yml
+[gui-svg]:     https://github.com/dariustb/rsans-engine/actions/workflows/gui.yml/badge.svg
+[gui-url]:     https://github.com/dariustb/rsans-engine/actions/workflows/gui.yml
 [codecov-svg]: https://codecov.io/gh/dariustb/rsans-engine/graph/badge.svg
 [codecov-url]: https://codecov.io/gh/dariustb/rsans-engine

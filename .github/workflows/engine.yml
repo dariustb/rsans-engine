@@ -1,16 +1,20 @@
-name: Gtest
+name: Engine
 
 on:
   push:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+    # ready_for_review: a draft that's marked ready runs then
+    types: [ opened, synchronize, reopened, ready_for_review ]
 
 env:
   BUILD_TYPE: Debug
 
 jobs:
-  unit-test:
+  engine-test:
+    # Pushes to main, and pull requests into it that aren't drafts
+    if: github.event_name == 'push' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
 
     steps:
