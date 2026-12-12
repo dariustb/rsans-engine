@@ -2,11 +2,37 @@
   import { onMount } from "svelte";
   import Icon from "#lib/components/Icon.svelte";
   import RunPanel from "#lib/components/RunPanel.svelte";
+  import { previewFamily } from "#lib/fonts.svelte.ts";
+  import { canvasMeasure, lyricLines, roomForLine, wideLines } from "#lib/line-fit.ts";
   import { formatTime, type ProjectFile } from "#lib/project.ts";
   import { ws } from "#lib/workspace.svelte.ts";
 
   const project = $derived(ws.project as ProjectFile);
   const subtitlePath = $derived(ws.exportPath.replace(/\.[^./]*$/, "") + ".ass");
+
+  // Lines the video will cut off at its edge, measured in the lyrics' font as
+  // the preview draws it
+  const lyricsFont = previewFamily({
+    get fontName() {
+      return ws.project?.layout.fontName ?? "";
+    },
+    get fontPath() {
+      return ws.project?.layout.fontPath ?? "";
+    },
+  });
+  const tooWide = $derived.by(() => {
+    const { video, layout } = project;
+    if (!lyricsFont.family || !(layout.fontSize > 0) || !(video.width > 0)) {
+      return [];
+    }
+    const measure = canvasMeasure(lyricsFont.family, layout.fontSize);
+    return wideLines(lyricLines(ws.tokens), measure, roomForLine(video.width, layout.align));
+  });
+
+  function showLine(firstWord: number) {
+    ws.selectWord(firstWord);
+    ws.goToStep("lyrics");
+  }
 
   // A suggested name from the project, until one's been chosen
   onMount(() => {
@@ -40,6 +66,25 @@
       <p class="mt-1 text-[0.8846rem] text-faint">Subtitles are saved beside it as <span class="font-mono">{subtitlePath}</span></p>
     {/if}
   </div>
+
+  {#if tooWide.length > 0}
+    <section class="rounded border border-warn/50 bg-warn/10 px-3 py-2" aria-label="Lines too wide for the video">
+      <p class="font-semibold text-warn">
+        {tooWide.length === 1 ? "A line is" : `${tooWide.length} lines are`} wider than the video, and will be cut off at its edge
+      </p>
+      <p class="mt-0.5 text-[0.8846rem] text-dim">Move some of its words to the next line (Alt+Down on a word), or make the lyrics smaller.</p>
+      <ul class="mt-2 grid gap-1">
+        {#each tooWide as line (line.number)}
+          <li class="flex items-center gap-3">
+            <span class="tabular w-14 shrink-0 text-dim">Line {line.number}</span>
+            <span class="min-w-0 flex-1 truncate" title={line.text}>{line.text}</span>
+            <span class="tabular shrink-0 text-faint">{line.overBy} px over</span>
+            <button class="btn shrink-0" onclick={() => showLine(line.firstWord)}>Show</button>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
 
   <div class="flex gap-2">
     <button class="btn btn-primary" disabled={!ws.canRun("export")} onclick={() => ws.start("export")}>Export video</button>

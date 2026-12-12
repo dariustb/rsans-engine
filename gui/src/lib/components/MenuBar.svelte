@@ -30,6 +30,10 @@
     };
   }
 
+  function capitalized(text: string): string {
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
   const menus: Menu[] = $derived([
     {
       label: "File",
@@ -43,6 +47,13 @@
         {},
         { label: "Close Project", disabled: noProject, action: () => ws.closeProject() },
         { label: "Quit", shortcut: "Ctrl+Q", action: () => ws.quit() },
+      ],
+    },
+    {
+      label: "Edit",
+      items: [
+        { label: ws.undoLabel ? `Undo ${capitalized(ws.undoLabel)}` : "Undo", shortcut: "Ctrl+Z", disabled: !ws.undoLabel, action: () => ws.undo() },
+        { label: ws.redoLabel ? `Redo ${capitalized(ws.redoLabel)}` : "Redo", shortcut: "Ctrl+Shift+Z", disabled: !ws.redoLabel, action: () => ws.redo() },
       ],
     },
     {

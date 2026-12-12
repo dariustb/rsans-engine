@@ -242,15 +242,23 @@ void Ass::buildStyleInfo(std::ostringstream& ss) {
 }
 
 void Ass::buildStyles(std::ostringstream& ss) {
+    // Text in its color, or the default; only the fill changes, with no outline
+    const auto textStyle = [](const std::string& name, const std::string& font, double size,
+                              Alignment alignment, const std::string& color) {
+        Style style(name, font, size, alignment);
+        style.primaryColor = Color(color.empty() ? DEFAULT_TEXT_COLOR : color).ass();
+        return style.toAssLine();
+    };
+
     // Lyrics text style
     const double lyricsSize = d_data.layout.fontSize * d_lyricsSizeScale;
-    ss << Style(StyleName::LyricText, d_data.layout.fontName, lyricsSize, Alignment::TopLeft).toAssLine();
+    ss << textStyle(StyleName::LyricText, d_data.layout.fontName, lyricsSize, Alignment::TopLeft, d_data.layout.textColor);
 
     // Header title & artist styles use the header font
     const double titleSize = d_data.header.titleSize * d_headerSizeScale;
     const double artistSize = d_data.header.artistSize * d_headerSizeScale;
-    ss << Style(StyleName::HeaderTitle, d_data.header.fontName, titleSize, Alignment::BottomCenter).toAssLine();
-    ss << Style(StyleName::HeaderArtist, d_data.header.fontName, artistSize, Alignment::TopCenter).toAssLine();
+    ss << textStyle(StyleName::HeaderTitle, d_data.header.fontName, titleSize, Alignment::BottomCenter, d_data.header.textColor);
+    ss << textStyle(StyleName::HeaderArtist, d_data.header.fontName, artistSize, Alignment::TopCenter, d_data.header.textColor);
     ss << Style(StyleName::HeaderBackground, d_data.header.fontName, artistSize,
     Alignment::TopLeft,
     Color(d_data.header.background.empty() ? DEFAULT_HEADER_BACKGROUND : d_data.header.background).ass(),

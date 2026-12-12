@@ -13,6 +13,8 @@ description: Every key in the desktop app.
 | `Ctrl+O` | Open project |
 | `Ctrl+S` | Save |
 | `Ctrl+Shift+S` | Save as |
+| `Ctrl+Z` | Undo an edit to the words |
+| `Ctrl+Shift+Z` or `Ctrl+Y` | Redo it |
 | `Ctrl+1` to `Ctrl+5` | Go to a step |
 | `Ctrl+Q` | Quit |
 | `Space` | Play or pause, outside a text field |

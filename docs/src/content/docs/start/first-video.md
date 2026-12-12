@@ -9,10 +9,10 @@ This walks through one song with the desktop app. The steps are along the top of
 
 **File > New Project** (`Ctrl+N`), then fill in the Project step:
 
-- **Song**: the title, the artist, the audio file and the cover image, and the header's font, sizes and color.
+- **Song**: the title, the artist, the audio file and the cover image, and the header's font, sizes and colors.
 - **Transcription**: the Whisper model. `base.en` is a good start; if it isn't installed yet, choose it and press **Download**. A larger model is slower but hears more words correctly.
 - **Video**: its width and height (1080 × 1920 to start) and background color.
-- **Lyrics**: the font, its size and line height, and whether lines are left-aligned or centered.
+- **Lyrics**: the font, its size and line height, whether lines are left-aligned or centered, and their color.
 - **Rhyme colors**: one color per rhyme group, used in turn.
 
 The video preview on the right shows the result as you go. You can drag the cover's border, move the cover inside it, and drag the sides of the header box.
@@ -31,6 +31,6 @@ Press **Detect rhymes** to group rhyming words by color. You can move a word int
 
 ## 5. Export
 
-Choose where to save the video and press **Export**. The MP4 is written with the song, the cover and the lyrics burned in, and the subtitles it was rendered from are saved beside it as `.ass`. When it's done, a button opens the video.
+Choose where to save the video and press **Export**. If any line of lyrics is too wide for the video, the step warns you first, with a button to go and fix each one. The MP4 is written with the song, the cover and the lyrics burned in, and the subtitles it was rendered from are saved beside it as `.ass`. When it's done, a button opens the video.
 
 Save the project (`Ctrl+S`) to come back to it later: the `.rsans` file keeps every setting and every word.

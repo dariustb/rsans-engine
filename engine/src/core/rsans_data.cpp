@@ -137,6 +137,9 @@ ProjectData::ProjectData(const std::string& jsonContent) {
         if (headerJson.contains("background") && !headerJson.at("background").is_null()) {
             header.background = headerJson.at("background").get<std::string>();
         }
+        if (headerJson.contains("textColor") && !headerJson.at("textColor").is_null()) {
+            header.textColor = headerJson.at("textColor").get<std::string>();
+        }
         if (headerJson.contains("width") && !headerJson.at("width").is_null()) {
             header.width = headerJson.at("width").get<int>();
         }
@@ -159,6 +162,9 @@ ProjectData::ProjectData(const std::string& jsonContent) {
         layout.lineHeight = layoutJson.at("lineHeight").get<int>();
         if (layoutJson.contains("align") && !layoutJson.at("align").is_null()) {
             layout.align = layoutJson.at("align").get<std::string>();
+        }
+        if (layoutJson.contains("textColor") && !layoutJson.at("textColor").is_null()) {
+            layout.textColor = layoutJson.at("textColor").get<std::string>();
         }
 
         model.base = j.at("model").at("path").get<std::string>();
@@ -218,6 +224,9 @@ std::string ProjectData::toJson() const {
     if (!header.background.empty()) {
         j["header"]["background"] = header.background;
     }
+    if (!header.textColor.empty()) {
+        j["header"]["textColor"] = header.textColor;
+    }
     if (header.width != 0) {
         j["header"]["width"] = header.width;
     }
@@ -235,6 +244,9 @@ std::string ProjectData::toJson() const {
     j["layout"]["lineHeight"] = layout.lineHeight;
     if (!layout.align.empty() && layout.align != "left") {
         j["layout"]["align"] = layout.align;  // Optional: left when it's left out
+    }
+    if (!layout.textColor.empty()) {
+        j["layout"]["textColor"] = layout.textColor;
     }
 
     j["model"]["path"] = model.base;
@@ -342,6 +354,9 @@ void checkHeader(const ProjectData& p, Validator& v) {
     if (!p.header.background.empty() && !isHexColor(p.header.background)) {
         v.addError("header.background", "must be a #RRGGBB color, got: " + p.header.background);
     }
+    if (!p.header.textColor.empty() && !isHexColor(p.header.textColor)) {
+        v.addError("header.textColor", "must be a #RRGGBB color, got: " + p.header.textColor);
+    }
     if (p.header.width < 0) {
         v.addError("header.width", "must not be negative");
     } else if (p.video.width > 0 && p.header.width > p.video.width) {
@@ -388,6 +403,9 @@ void checkLayout(const ProjectData& p, Validator& v) {
     v.requirePositive("layout.lineHeight", p.layout.lineHeight);
     if (!p.layout.align.empty() && p.layout.align != "left" && p.layout.align != "center") {
         v.addError("layout.align", "must be left or center, got: " + p.layout.align);
+    }
+    if (!p.layout.textColor.empty() && !isHexColor(p.layout.textColor)) {
+        v.addError("layout.textColor", "must be a #RRGGBB color, got: " + p.layout.textColor);
     }
 }
 

@@ -5,6 +5,8 @@ description: Correct misheard words, fix their timing, arrange the lines and set
 
 Transcription is rarely perfect. On the **Lyrics** and **Rhymes** steps you can fix the words, their timing and the lines they're on. Select a word by clicking it or with the arrow keys.
 
+Every change to the words can be undone with `Ctrl+Z` (or **Edit > Undo**) and redone with `Ctrl+Shift+Z`, including transcribing and detecting rhymes, so trying something out is safe. Typing into a word, or nudging the same edge again and again, undoes in one step.
+
 ## Words
 
 | Key | Does |
@@ -49,6 +51,8 @@ The video shows each line of lyrics as it's arranged here, so you can fix where 
 | `Alt+Shift+Up` / `Alt+Shift+Down` | Put the word on a new line above / below |
 
 Lines are runs of words in time order, so the words between the selected word and the line break move with it.
+
+The video cuts off a line that's wider than it. The **Export** step lists any such lines, with how far over they are and a **Show** button that takes you to each one, so you can move some of its words to the next line.
 
 ## Rhymes
 

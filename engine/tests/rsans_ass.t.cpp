@@ -1074,3 +1074,60 @@ TEST(AssTest, AssConstructorKeepsLineGivenLeadingEmptyWord) {
     EXPECT_EQ(posYOf(text, "}two"), 1215) << text;
     EXPECT_EQ(posYOf(text, ",LyricHighlight_0,"), 1215) << text;
 }
+
+namespace {
+
+// A style's line, e.g. "Style: LyricText,..."
+std::string styleLine(const std::string& text, const std::string& name) {
+    const std::size_t style = text.find("Style: " + name + ",");
+    return style == std::string::npos ? "" : text.substr(style, text.find('\n', style) - style);
+}
+
+// A style's fill (primary) color: its fourth field
+std::string primaryColorOf(const std::string& line) {
+    std::size_t at = 0;
+    for (int field = 0; field < 3; ++field) {
+        at = line.find(',', at) + 1;
+    }
+    return line.substr(at, line.find(',', at) - at);
+}
+
+} // namespace
+
+TEST(AssTest, AssConstructorColorsLyricsAndHeaderTextGivenTextColors) {
+    // Given
+    std::vector<Token> tokens = {
+        {1, "test", 0, 100, 0, 0}
+    };
+    ProjectData data = createTestProjectData(tokens, {"#FF0000"});
+    data.layout.textColor = "#112233";
+    data.header.textColor = "#FFFFFF";
+
+    // When
+    const Ass ass(data);
+    const std::string text = ass.text();
+
+    // Then: ASS colors are blue, green, red
+    EXPECT_EQ(primaryColorOf(styleLine(text, "LyricText")), "&H00332211");
+    EXPECT_EQ(primaryColorOf(styleLine(text, "HeaderTitle")), "&H00FFFFFF");
+    EXPECT_EQ(primaryColorOf(styleLine(text, "HeaderArtist")), "&H00FFFFFF");
+    // The highlight boxes keep their rhyme color
+    EXPECT_EQ(primaryColorOf(styleLine(text, "LyricHighlight_0")), "&H000000FF");
+}
+
+TEST(AssTest, AssConstructorDrawsTextInBlackGivenNoTextColors) {
+    // Given
+    std::vector<Token> tokens = {
+        {1, "test", 0, 100, 0, std::nullopt}
+    };
+    const ProjectData data = createTestProjectData(tokens);
+
+    // When
+    const Ass ass(data);
+    const std::string text = ass.text();
+
+    // Then
+    for (const std::string name : {"LyricText", "HeaderTitle", "HeaderArtist"}) {
+        EXPECT_EQ(primaryColorOf(styleLine(text, name)), "&H00000000") << name;
+    }
+}

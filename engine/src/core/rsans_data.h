@@ -49,6 +49,8 @@ struct ValidationError {
 
 // The clay header box of projects that don't choose a color
 inline const std::string DEFAULT_HEADER_BACKGROUND = "#D98B71";
+// The title, artist and lyrics of projects that don't choose a color
+inline const std::string DEFAULT_TEXT_COLOR = "#000000";
 
 struct ProjectData {
     struct HeaderData {
@@ -67,6 +69,8 @@ struct ProjectData {
         int mediaOffset = 0;
         // The header box's color, #RRGGBB. Empty for the default, DEFAULT_HEADER_BACKGROUND.
         std::string background;
+        // The title's and artist's color, #RRGGBB. Empty for the default, DEFAULT_TEXT_COLOR.
+        std::string textColor;
         // The header box's width in video pixels, centered. 0 fits it to the
         // title and artist with padding. Never narrower than the text.
         int width = 0;
@@ -90,6 +94,8 @@ struct ProjectData {
         int lineHeight = 0;
         // "left" or "center". Empty for left, as projects that don't choose are.
         std::string align;
+        // The lyrics' color, #RRGGBB. Empty for the default, DEFAULT_TEXT_COLOR.
+        std::string textColor;
     } layout;
 
     struct ModelPaths {

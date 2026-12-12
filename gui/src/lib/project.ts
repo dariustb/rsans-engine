@@ -30,6 +30,8 @@ export interface ProjectFile {
     mediaOffset?: number;
     // The header box's color, #RRGGBB. Left out for DEFAULT_HEADER_BACKGROUND.
     background?: string;
+    // The title's and artist's color, #RRGGBB. Left out for DEFAULT_TEXT_COLOR.
+    textColor?: string;
     // The header box's width in video pixels, centered. Left out to fit the
     // title and artist with padding. Never narrower than the text.
     width?: number;
@@ -37,7 +39,8 @@ export interface ProjectFile {
   audio: { path: string; length: number | null };
   video: { width: number; height: number; background: string };
   // align: how the lines of lyrics sit across the video. Left out for left.
-  layout: { fontName: string; fontPath: string; fontSize: number; lineHeight: number; align?: LyricAlign };
+  // textColor: the lyrics' color, #RRGGBB. Left out for DEFAULT_TEXT_COLOR.
+  layout: { fontName: string; fontPath: string; fontSize: number; lineHeight: number; align?: LyricAlign; textColor?: string };
   model: { path: string };
   cmudict: string | null;
   colorSwatch: string[];
@@ -46,6 +49,8 @@ export interface ProjectFile {
 
 // The clay header box of projects that don't choose a color, as in the engine
 export const DEFAULT_HEADER_BACKGROUND = "#D98B71";
+// The title, artist and lyrics of projects that don't choose a color
+export const DEFAULT_TEXT_COLOR = "#000000";
 
 export interface ValidationError {
   field: string; // Dotted path matching the JSON keys, e.g. "audio.path"
@@ -136,9 +141,8 @@ function checkVisuals(p: ProjectFile, errors: ValidationError[]) {
   if (p.header.mediaOffset !== undefined && p.header.mediaOffset < 0) {
     errors.push({ field: "header.mediaOffset", message: "must not be negative" });
   }
-  if (p.header.background !== undefined && p.header.background !== "" && !HEX_COLOR.test(p.header.background)) {
-    errors.push({ field: "header.background", message: `must be a #RRGGBB color, got: ${p.header.background}` });
-  }
+  checkOptionalColor(errors, "header.background", p.header.background);
+  checkOptionalColor(errors, "header.textColor", p.header.textColor);
   if (p.header.width !== undefined) {
     if (p.header.width < 0) {
       errors.push({ field: "header.width", message: "must not be negative" });
@@ -156,6 +160,14 @@ function checkVisuals(p: ProjectFile, errors: ValidationError[]) {
   checkPositive(errors, "layout.lineHeight", p.layout.lineHeight);
   if (p.layout.align !== undefined && p.layout.align !== "left" && p.layout.align !== "center") {
     errors.push({ field: "layout.align", message: `must be left or center, got: ${p.layout.align}` });
+  }
+  checkOptionalColor(errors, "layout.textColor", p.layout.textColor);
+}
+
+// A color that can be left out, for its default
+function checkOptionalColor(errors: ValidationError[], field: string, color: string | undefined) {
+  if (color !== undefined && color !== "" && !HEX_COLOR.test(color)) {
+    errors.push({ field, message: `must be a #RRGGBB color, got: ${color}` });
   }
 }
 

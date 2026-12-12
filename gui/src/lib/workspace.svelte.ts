@@ -187,6 +187,16 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+const UNDO_LIMIT = 200; // Edits kept to undo
+
+// The words as they were before an edit, to go back to
+interface WordsSnapshot {
+  label: string; // What the edit was, e.g. "delete word"
+  tokens: Token[];
+  selectedWord: number;
+  rhymesOutOfDate: boolean;
+}
+
 const NUDGE_LIMIT_MS = 1000; // Longest gap a new word fills
 const MIN_WORD_MS = 10; // Shortest a nudge leaves the word next to it
 
@@ -200,6 +210,14 @@ class Workspace {
 
   selectedWord = $state(0);
   rhymesOutOfDate = $state(false);
+
+  // Edits to the words that can be undone and redone, for the open project only
+  private history = $state.raw<{ project: ProjectFile | null; undo: WordsSnapshot[]; redo: WordsSnapshot[] }>({
+    project: null,
+    undo: [],
+    redo: [],
+  });
+  private lastEditKey: string | null = null; // Repeats of the same edit are one step
 
   playheadMs = $state(0);
   playback = $state<"stopped" | "playing" | "paused">("stopped");
@@ -246,6 +264,11 @@ class Workspace {
   tokens = $derived<Token[]>(this.project?.tokens ?? []);
   lineCount = $derived(new Set(this.tokens.map((t) => t.lineIndex)).size);
   hasRhymes = $derived(this.tokens.some((t) => t.rhymeIndex !== null));
+
+  // What Undo and Redo would do, or null if there's nothing to (or a step is running)
+  private ownHistory = $derived(this.history.project === this.project ? this.history : null);
+  undoLabel = $derived(!this.running ? (this.ownHistory?.undo.at(-1)?.label ?? null) : null);
+  redoLabel = $derived(!this.running ? (this.ownHistory?.redo.at(-1)?.label ?? null) : null);
 
   // The project's model, if it's one whisper.cpp offers
   chosenModel = $derived(this.project ? (this.models.find((m) => m.path === this.project?.model.path) ?? null) : null);
@@ -674,12 +697,14 @@ class Workspace {
         return;
       }
       if (step === "analyze") {
+        this.remember("transcribe");
         this.project.tokens = result.tokens;
         this.project.audio.length = result.audio.length;
         this.selectedWord = 0;
         this.rhymesOutOfDate = false;
         this.exported = false;
       } else if (step === "rhyme") {
+        this.remember("detect rhymes");
         this.project.tokens = result.tokens;
         this.rhymesOutOfDate = false;
         this.exported = false;
@@ -765,6 +790,7 @@ class Workspace {
   setWordText(index: number, text: string) {
     const token = this.tokens[index];
     if (token && !this.running && token.text !== text) {
+      this.remember("edit word", `text:${token.id}`);
       token.text = text;
       this.wordsChanged();
     }
@@ -772,13 +798,14 @@ class Workspace {
 
   setWordRhyme(index: number, group: number | null) {
     const token = this.tokens[index];
-    if (token && !this.running) {
+    if (token && !this.running && token.rhymeIndex !== group) {
+      this.remember("change rhyme group");
       token.rhymeIndex = group;
       this.exported = false;
     }
   }
 
-  // Takes every word out of its rhyme group, asking first: there's no undo
+  // Takes every word out of its rhyme group, asking first
   clearRhymes() {
     if (!this.hasRhymes || this.running) {
       return;
@@ -789,6 +816,7 @@ class Workspace {
       body: `This takes every word out of its rhyme group, removing all ${groups} group${groups === 1 ? "" : "s"}, including any you've set by hand.`,
       confirmLabel: "Remove all rhymes",
       action: () => {
+        this.remember("remove all rhymes");
         for (const token of this.tokens) {
           token.rhymeIndex = null;
         }
@@ -807,6 +835,7 @@ class Workspace {
     if (!token || this.running) {
       return;
     }
+    this.remember("nudge word", `nudge:${token.id}:${what}`);
     const songEnd = this.project?.audio.length ? this.durationMs : Number.POSITIVE_INFINITY;
     const previous: Token | undefined = this.tokens[index - 1];
     const next: Token | undefined = this.tokens[index + 1];
@@ -863,6 +892,7 @@ class Workspace {
     if (!this.project || this.running || !this.tokens[index]) {
       return;
     }
+    this.remember("delete word");
     this.project.tokens.splice(index, 1);
     this.selectWord(index);
     this.wordsChanged();
@@ -874,6 +904,7 @@ class Workspace {
     if (!this.project || this.running || this.tokens.length === 0) {
       return null;
     }
+    this.remember("add word");
     const tokens = this.project.tokens;
     const index = this.selectedWord + (after ? 1 : 0);
     const lineIndex = tokens[this.selectedWord].lineIndex;
@@ -930,6 +961,7 @@ class Workspace {
       this.notify(`That's after "${tokens[after].text}", set at ${formatTime(tokens[after].startMs, true)}. Clear that one first.`);
       return;
     }
+    this.remember("set word start");
     const oldStart = token.startMs;
     const songEnd = this.project?.audio.length ? this.durationMs : Number.POSITIVE_INFINITY;
 
@@ -982,6 +1014,7 @@ class Workspace {
       body: "This keeps the words, lines and rhyme groups, but throws away when each word is sung, including starts you've set by hand. The words are spread evenly across the song, ready to sync with S.",
       confirmLabel: "Reset timings",
       action: () => {
+        this.remember("reset timings");
         const tokens = this.tokens;
         const songMs = this.durationMs || tokens.length * 500; // Half a second each if the length isn't known
         const slot = songMs / tokens.length;
@@ -999,7 +1032,8 @@ class Workspace {
   // Lets syncing move the word again
   clearAnchor(index: number) {
     const token = this.tokens[index];
-    if (token && !this.running) {
+    if (token?.anchored && !this.running) {
+      this.remember("unpin word");
       delete token.anchored;
     }
   }
@@ -1045,6 +1079,7 @@ class Workspace {
     if (!this.canMoveWordLine(index, move)) {
       return;
     }
+    this.remember("move word to another line");
     const tokens = this.tokens;
     // Where each line starts; a move shifts the breaks between them
     const starts = new Set<number>([0]);
@@ -1076,6 +1111,61 @@ class Workspace {
       token.lineIndex = line;
     });
     this.wordsChanged();
+  }
+
+  // --- Undo and redo
+
+  // Keeps the words as they are, before an edit. Edits with the same key one
+  // after another (typing into a word, nudging it again) are undone together.
+  private remember(label: string, key: string | null = null) {
+    if (!this.project) {
+      return;
+    }
+    if (key !== null && key === this.lastEditKey && this.ownHistory) {
+      return;
+    }
+    this.lastEditKey = key;
+    const undo = this.ownHistory?.undo ?? [];
+    this.history = { project: this.project, undo: [...undo.slice(-(UNDO_LIMIT - 1)), this.snapshotWords(label)], redo: [] };
+  }
+
+  private snapshotWords(label: string): WordsSnapshot {
+    return {
+      label,
+      tokens: $state.snapshot(this.project?.tokens ?? []),
+      selectedWord: this.selectedWord,
+      rhymesOutOfDate: this.rhymesOutOfDate,
+    };
+  }
+
+  private restoreWords(snapshot: WordsSnapshot) {
+    if (this.project) {
+      this.project.tokens = structuredClone(snapshot.tokens);
+      this.selectedWord = Math.min(snapshot.selectedWord, Math.max(0, snapshot.tokens.length - 1));
+      this.rhymesOutOfDate = snapshot.rhymesOutOfDate;
+      this.exported = false;
+      this.lastEditKey = null;
+    }
+  }
+
+  undo() {
+    const history = this.ownHistory;
+    const snapshot = history?.undo.at(-1);
+    if (!history || !snapshot || this.running) {
+      return;
+    }
+    this.history = { project: this.project, undo: history.undo.slice(0, -1), redo: [...history.redo, this.snapshotWords(snapshot.label)] };
+    this.restoreWords(snapshot);
+  }
+
+  redo() {
+    const history = this.ownHistory;
+    const snapshot = history?.redo.at(-1);
+    if (!history || !snapshot || this.running) {
+      return;
+    }
+    this.history = { project: this.project, undo: [...history.undo, this.snapshotWords(snapshot.label)], redo: history.redo.slice(0, -1) };
+    this.restoreWords(snapshot);
   }
 
   private wordsChanged() {
