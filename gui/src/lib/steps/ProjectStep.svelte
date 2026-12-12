@@ -4,7 +4,7 @@
   import Icon from "#lib/components/Icon.svelte";
   import PathInput from "#lib/components/PathInput.svelte";
   import { sampleProject } from "#lib/engine-simulated.ts";
-  import { DEFAULT_HEADER_BACKGROUND, defaultProject, type ProjectFile } from "#lib/project.ts";
+  import { DEFAULT_HEADER_BACKGROUND, DEFAULT_TEXT_COLOR, defaultProject, type ProjectFile } from "#lib/project.ts";
   import { folderOf, formatSize, modelLabel, ws } from "#lib/workspace.svelte.ts";
 
   const project = $derived(ws.project as ProjectFile);
@@ -39,6 +39,30 @@
   const SECTION = "rounded border border-line bg-card p-3";
   const HEADING = "panel-title mb-1.5";
 </script>
+
+<!-- A color that can be left out for its default: a picker, its value, and Reset once it's chosen -->
+{#snippet optionalColor(
+  { id, invalid, describedBy }: { id: string; invalid: boolean; describedBy: string | undefined },
+  owner: Record<string, unknown>,
+  key: string,
+  fallback: string,
+)}
+  {@const chosen = typeof owner[key] === "string" && owner[key] !== "" ? (owner[key] as string) : null}
+  <div class="flex items-center gap-2">
+    <input
+      {id}
+      type="color"
+      class="h-8 w-11 cursor-default rounded border border-line-strong bg-transparent"
+      aria-invalid={invalid}
+      aria-describedby={describedBy}
+      bind:value={() => chosen ?? fallback, (color) => (owner[key] = color)}
+    />
+    <span class="tabular font-mono text-[0.9231rem] text-dim">{(chosen ?? fallback).toUpperCase()}</span>
+    {#if chosen}
+      <button class="btn ml-auto" onclick={() => delete owner[key]}>Reset</button>
+    {/if}
+  </div>
+{/snippet}
 
 <div class="grid gap-3 p-3 min-[1500px]:grid-cols-2">
   <section class={SECTION}>
@@ -81,24 +105,13 @@
       </Field>
     </div>
     <Field label="Header color" field="header.background" hint="The box behind the title and artist">
-      {#snippet children({ id, invalid, describedBy })}
-        <div class="flex items-center gap-2">
-          <input
-            {id}
-            type="color"
-            class="h-8 w-11 cursor-default rounded border border-line-strong bg-transparent"
-            aria-invalid={invalid}
-            aria-describedby={describedBy}
-            bind:value={
-              () => project.header.background || DEFAULT_HEADER_BACKGROUND,
-              (color) => (project.header.background = color)
-            }
-          />
-          <span class="tabular font-mono text-[0.9231rem] text-dim">{(project.header.background || DEFAULT_HEADER_BACKGROUND).toUpperCase()}</span>
-          {#if project.header.background}
-            <button class="btn ml-auto" onclick={() => delete project.header.background}>Reset</button>
-          {/if}
-        </div>
+      {#snippet children(field)}
+        {@render optionalColor(field, project.header, "background", DEFAULT_HEADER_BACKGROUND)}
+      {/snippet}
+    </Field>
+    <Field label="Header text" field="header.textColor" hint="The title and artist">
+      {#snippet children(field)}
+        {@render optionalColor(field, project.header, "textColor", DEFAULT_TEXT_COLOR)}
       {/snippet}
     </Field>
   </section>
@@ -135,7 +148,7 @@
                 disabled={ws.modelDownloading}
                 title={ws.modelDownloading
                   ? "Wait for the model that's downloading, or cancel it first"
-                  : `Download ${chosenModel.name} into ${folderOf(chosenModel.path) ?? "the whisper.cpp models folder"}`}
+                  : `Download ${chosenModel.name} into ${folderOf(chosenModel.path) ?? "the engine's models folder"}`}
                 onclick={() => ws.downloadChosenModel()}
               >
                 Download{chosenModel.sizeBytes === null ? "" : ` (${chosenModel.sizeEstimated ? "~" : ""}${formatSize(chosenModel.sizeBytes)})`}
@@ -147,7 +160,7 @@
           </div>
           <div class="mt-1.5 flex items-center gap-3 text-[0.8846rem] text-faint">
             {#if ws.modelsListed && ws.models.length === 0}
-              <span class="text-warn">No models found in {ws.settings.whisperDir || "the whisper.cpp folder"}. Set the whisper.cpp folder under Advanced settings.</span>
+              <span class="text-warn">No models installed in engine/models, and none to download from {ws.settings.whisperDir || "the whisper.cpp folder"}. Set the whisper.cpp folder under Advanced settings.</span>
             {:else if ws.models.length > 0}
               <label class="flex items-center gap-1.5">
                 <input type="checkbox" class="accent-accent" bind:checked={showAllModels} />
@@ -267,6 +280,11 @@
         {/each}
       </div>
     </div>
+    <Field label="Text color" field="layout.textColor" hint="The lyrics; rhymes are highlighted behind them">
+      {#snippet children(field)}
+        {@render optionalColor(field, project.layout, "textColor", DEFAULT_TEXT_COLOR)}
+      {/snippet}
+    </Field>
   </section>
 
   <section class={SECTION}>
@@ -313,7 +331,7 @@
           <PathInput {id} {invalid} {describedBy} title="Choose the FFmpeg program" bind:value={() => ws.settings.ffmpegPath, (value) => ws.setSetting("ffmpegPath", value)} />
         {/snippet}
       </Field>
-      <Field label="whisper.cpp folder" field="settings.whisperDir" hint="Models are listed from and downloaded to its models folder. Belongs to this computer, not the project.">
+      <Field label="whisper.cpp folder" field="settings.whisperDir" hint="Lists the models that can be downloaded, and downloads them into engine/models. Belongs to this computer, not the project.">
         {#snippet children({ id, invalid, describedBy })}
           <PathInput {id} {invalid} {describedBy} title="Choose the whisper.cpp folder" folder bind:value={() => ws.settings.whisperDir, (value) => ws.setSetting("whisperDir", value)} />
         {/snippet}

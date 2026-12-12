@@ -16,12 +16,16 @@ _deps
 build/
 dist/
 output/
-data/
+engine/cmudict/
+engine/models/
 
 # Dev Files
 examples/
 *.ass
 *.json
+!docs/package.json
+!docs/package-lock.json
+!docs/tsconfig.json
 *.mp4
 *.mp3
 *.wav

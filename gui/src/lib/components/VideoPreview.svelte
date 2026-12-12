@@ -1,14 +1,14 @@
 <script lang="ts">
   import { invoke, isTauri } from "@tauri-apps/api/core";
-  import { fonts, loadPreviewFont } from "#lib/fonts.svelte.ts";
+  import { fonts, previewFamily } from "#lib/fonts.svelte.ts";
   import { ws } from "#lib/workspace.svelte.ts";
-  import { DEFAULT_HEADER_BACKGROUND, groupColor, isComma, type Token } from "#lib/project.ts";
+  import { DEFAULT_HEADER_BACKGROUND, DEFAULT_TEXT_COLOR, groupColor, isComma, type Token } from "#lib/project.ts";
+  import { LEFT_MARGIN } from "#lib/line-fit.ts";
   import { planScroll, scrollOffsetAt } from "#lib/scroll.ts";
 
   // Lays the frame out in video pixels and scales it to fit, using the same
   // positions as the engine's subtitles (rsans_ass.cpp). Text is measured by
   // the browser here and by libass there, so widths can differ a little.
-  const LEFT_MARGIN = 50;
   const LYRICS_GAP = 75;
   const HEADER_PADDING = 100;
   const FONT_HEIGHT = 1.17; // Line height of a typical font, relative to its size, until the font's own is read
@@ -58,34 +58,6 @@
       }
     };
   });
-
-  // Draws with the chosen file, which may not be installed, or else the font's name
-  function previewFamily(font: { fontName: string; fontPath: string } | undefined) {
-    let loaded = $state<string | null>(null);
-    $effect(() => {
-      const path = font?.fontPath;
-      loaded = null;
-      if (path && isTauri()) {
-        let stale = false;
-        loadPreviewFont(path).then(
-          (family) => {
-            if (!stale) {
-              loaded = family;
-            }
-          },
-          () => {},
-        );
-        return () => {
-          stale = true;
-        };
-      }
-    });
-    return {
-      get family() {
-        return [loaded, font?.fontName].filter(Boolean).map((name) => `"${name}"`).join(", ") || undefined;
-      },
-    };
-  }
 
   const lines = $derived.by(() => {
     const byLine = new Map<number, Token[]>();
@@ -337,7 +309,8 @@
             {/if}
 
             <div
-              class="absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-center text-black"
+              class="absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-center"
+              style:color={header?.textColor || DEFAULT_TEXT_COLOR}
               style:top="{mediaBottom - titleHeight}px"
               style:width="{headerWidth}px"
               style:background={header?.background || DEFAULT_HEADER_BACKGROUND}
@@ -360,7 +333,8 @@
             >
               <!-- Each line starts at the margin, or is centered on the video -->
               <div
-                class="absolute top-0 whitespace-pre text-black"
+                class="absolute top-0 whitespace-pre"
+                style:color={layout?.textColor || DEFAULT_TEXT_COLOR}
                 class:text-center={layout?.align === "center"}
                 style:left="{layout?.align === 'center' ? 0 : LEFT_MARGIN}px"
                 style:width={layout?.align === "center" ? `${width}px` : undefined}

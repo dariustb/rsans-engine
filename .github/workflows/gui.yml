@@ -5,9 +5,13 @@ on:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+    # ready_for_review: a draft that's marked ready runs then
+    types: [ opened, synchronize, reopened, ready_for_review ]
 
 jobs:
   gui-test:
+    # Pushes to main, and pull requests into it that aren't drafts
+    if: github.event_name == 'push' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
 
     steps:
@@ -38,11 +42,11 @@ jobs:
         workspaces: gui/src-tauri
 
     # The Rust tests run the engine, and the app bundles it, so build it first.
-    # Configuring also copies the pronouncing dictionary to data/.
+    # Configuring also copies the pronouncing dictionary to engine/cmudict/.
     - name: Build engine
       run: |
-        cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=Release
-        cmake --build ${{github.workspace}}/build --target rsans-engine
+        cmake -S ${{github.workspace}}/engine -B ${{github.workspace}}/engine/build -DRSANS_DOWNLOAD_WHISPER_MODEL=OFF -DCMAKE_BUILD_TYPE=Release
+        cmake --build ${{github.workspace}}/engine/build --target rsans-engine
 
     - name: Install frontend packages
       working-directory: gui

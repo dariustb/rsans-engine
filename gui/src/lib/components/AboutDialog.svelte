@@ -33,7 +33,7 @@
     {/await}
     <p class="mt-4">Lyric annotation editor and visualizer.</p>
     <p class="mt-4 text-faint">© 2026 Darius Brown</p>
-    <p class="mt-0.5 select-text font-mono text-[0.8462rem] text-faint">github.com/dariustb/rsans-engine</p>
+    <p class="mt-0.5 select-text font-mono text-[0.8462rem] text-faint">github.com/dariustb/rsans</p>
   </div>
 
   <details class="mt-2 border-t border-line pt-2">

@@ -246,6 +246,34 @@ describe("anchorWordStart", () => {
     expect(ws.tokens[1].anchored).toBe(true);
   });
 
+  it("spreads the words after it evenly to the end of the song, rather than piling them up there", () => {
+    open(fourWords(), 2);
+    ws.anchorWordStart(1, 1700);
+    expect(timings()).toEqual([
+      [0, 500],
+      [1700, 1800],
+      [1800, 1900],
+      [1900, 2000],
+    ]);
+  });
+
+  it("spreads words already piled up at the end once a later start is set", () => {
+    open([word(1, "a", 0, 500), word(2, "b", 2000, 2000), word(3, "c", 2000, 2000), word(4, "d", 2000, 2000)], 2);
+    ws.anchorWordStart(1, 1400);
+    expect(timings()).toEqual([
+      [0, 500],
+      [1400, 1600],
+      [1600, 1800],
+      [1800, 2000],
+    ]);
+  });
+
+  it("still just shifts the words after it when they fit in the song", () => {
+    open(fourWords(), 3);
+    ws.anchorWordStart(1, 700);
+    expect(timings()[3]).toEqual([1700, 2200]);
+  });
+
   it("pushes back the words before it where they'd overlap", () => {
     open(fourWords());
     ws.anchorWordStart(2, 600);
@@ -417,5 +445,127 @@ describe("moveWordLine", () => {
     open(fourWords());
     ws.moveWordLine(0, "up");
     expect(lines()).toEqual([0, 0, 1, 1]);
+  });
+});
+
+describe("undo and redo", () => {
+  it("has nothing to undo in a newly opened project", () => {
+    open(fourWords());
+    expect(ws.undoLabel).toBeNull();
+    expect(ws.redoLabel).toBeNull();
+  });
+
+  it("undoes and redoes an edit, with the selection it had", () => {
+    open(fourWords());
+    ws.selectWord(1);
+    ws.deleteWord(1);
+    expect(texts()).toEqual(["a", "c", "d"]);
+    expect(ws.undoLabel).toBe("delete word");
+
+    ws.selectWord(2);
+    ws.undo();
+    expect(texts()).toEqual(["a", "b", "c", "d"]);
+    expect(ws.selectedWord).toBe(1);
+    expect(ws.redoLabel).toBe("delete word");
+
+    ws.redo();
+    expect(texts()).toEqual(["a", "c", "d"]);
+    expect(ws.undoLabel).toBe("delete word");
+    expect(ws.redoLabel).toBeNull();
+  });
+
+  it("undoes edits in turn, newest first", () => {
+    open(fourWords());
+    ws.addWord(true);
+    ws.moveWordLine(3, "up");
+    ws.anchorWordStart(0, 100);
+    ws.undo();
+    expect(ws.undoLabel).toBe("move word to another line");
+    ws.undo();
+    ws.undo();
+    expect(texts()).toEqual(["a", "b", "c", "d"]);
+    expect(lines()).toEqual([0, 0, 1, 1]);
+    expect(timings()[0]).toEqual([0, 500]);
+    expect(ws.undoLabel).toBeNull();
+  });
+
+  it("undoes typing into a word in one step", () => {
+    open(fourWords());
+    ws.setWordText(0, "h");
+    ws.setWordText(0, "he");
+    ws.setWordText(0, "hey");
+    ws.undo();
+    expect(texts()[0]).toBe("a");
+    expect(ws.undoLabel).toBeNull();
+  });
+
+  it("undoes repeated nudges of the same edge in one step, and others separately", () => {
+    open(fourWords());
+    ws.nudgeWord(1, "start", -50);
+    ws.nudgeWord(1, "start", -50);
+    ws.nudgeWord(1, "end", 50);
+    ws.undo();
+    expect(timings()[1]).toEqual([400, 1000]);
+    ws.undo();
+    expect(timings()[1]).toEqual([500, 1000]);
+  });
+
+  it("forgets what could be redone once something new is edited", () => {
+    open(fourWords());
+    ws.deleteWord(0);
+    ws.undo();
+    ws.setWordRhyme(0, 2);
+    expect(ws.redoLabel).toBeNull();
+    expect(ws.undoLabel).toBe("change rhyme group");
+  });
+
+  it("brings back rhyme groups and the out-of-date mark", () => {
+    open([word(1, "cat", 0, 500, 0, 0), word(2, "hat", 500, 1000, 0, 0)]);
+    ws.setWordText(1, "bat");
+    expect(ws.rhymesOutOfDate).toBe(true);
+    ws.clearRhymes();
+    ws.acceptConfirm();
+    ws.undo();
+    expect(ws.hasRhymes).toBe(true);
+    ws.undo();
+    expect(texts()).toEqual(["cat", "hat"]);
+    expect(ws.rhymesOutOfDate).toBe(false);
+  });
+
+  it("undoes confirmed resets, but not cancelled ones", () => {
+    open(fourWords(), 8);
+    ws.resetTimings();
+    ws.cancelConfirm();
+    expect(ws.undoLabel).toBeNull();
+    ws.resetTimings();
+    ws.acceptConfirm();
+    ws.undo();
+    expect(timings()[3]).toEqual([1500, 2000]);
+  });
+
+  it("leaves the words alone while a step runs", () => {
+    open(fourWords());
+    ws.deleteWord(0);
+    startRunning();
+    expect(ws.undoLabel).toBeNull();
+    ws.undo();
+    expect(texts()).toEqual(["b", "c", "d"]);
+  });
+
+  it("starts afresh for another project", () => {
+    open(fourWords());
+    ws.deleteWord(0);
+    open(fourWords());
+    expect(ws.undoLabel).toBeNull();
+    ws.undo();
+    expect(texts()).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("doesn't count edits that change nothing", () => {
+    open(fourWords());
+    ws.setWordText(0, "a");
+    ws.setWordRhyme(0, null);
+    ws.clearAnchor(0);
+    expect(ws.undoLabel).toBeNull();
   });
 });

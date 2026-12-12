@@ -9,7 +9,7 @@ fn copy_engine() {
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
     let source = std::env::var_os("RSANS_ENGINE")
         .map(PathBuf::from)
-        .unwrap_or_else(|| manifest.join("../../build/engine/rsans-engine"));
+        .unwrap_or_else(|| manifest.join("../../engine/build/src/rsans-engine"));
     println!("cargo:rerun-if-changed={}", source.display());
 
     let target = std::env::var("TARGET").unwrap();
@@ -23,7 +23,7 @@ fn copy_engine() {
     } else if !sidecar.is_file() {
         panic!(
             "The RSANS engine isn't built: {} not found.\n\
-             Build it from the repository root with `cmake -S . -B build && cmake --build build`,\n\
+             Build it from the repository root with `cmake -S engine -B engine/build && cmake --build engine/build`,\n\
              or set RSANS_ENGINE to an rsans-engine binary.",
             source.display()
         );
@@ -43,7 +43,7 @@ fn same_file_contents(a: &Path, b: &Path) -> bool {
 fn whisper_dir() {
     println!("cargo:rerun-if-env-changed=RSANS_WHISPER_CPP_DIR");
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
-    let build = manifest.join("../../build");
+    let build = manifest.join("../../engine/build");
     let cache = build.join("CMakeCache.txt");
     println!("cargo:rerun-if-changed={}", cache.display());
     let configured = std::env::var("RSANS_WHISPER_CPP_DIR").ok().filter(|dir| !dir.is_empty()).or_else(|| {
@@ -58,8 +58,19 @@ fn whisper_dir() {
     println!("cargo:rustc-env=RSANS_WHISPER_CPP_DIR={dir}");
 }
 
+/// Where Whisper models are stored: the engine's `engine/models/`, which its
+/// build downloads the first one to. Set as a full path, since model paths are
+/// saved in projects.
+fn models_dir() {
+    let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
+    let models = manifest.join("../../engine/models");
+    let models = models.canonicalize().unwrap_or_else(|_| std::path::absolute(&models).unwrap());
+    println!("cargo:rustc-env=RSANS_MODELS_DIR={}", models.display());
+}
+
 fn main() {
     copy_engine();
     whisper_dir();
+    models_dir();
     tauri_build::build()
 }

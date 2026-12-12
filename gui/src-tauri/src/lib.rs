@@ -12,7 +12,7 @@ use tauri::window::Color;
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 
 /// Where the engine's build puts the pronouncing dictionary, from the repository root.
-const CMUDICT: &str = "data/cmudict.dict";
+const CMUDICT: &str = "engine/cmudict/cmudict.dict";
 
 /// The app's version. Lets the frontend confirm it can reach the Rust backend.
 #[tauri::command]
@@ -300,7 +300,7 @@ mod tests {
     #[test]
     fn finds_the_dictionary_from_a_folder_below_the_root() {
         let root = temp_folder("found");
-        fs::create_dir_all(root.join("data")).unwrap();
+        fs::create_dir_all(root.join("engine/cmudict")).unwrap();
         fs::write(root.join(CMUDICT), "").unwrap();
         let nested = root.join("gui/src-tauri/target/debug");
         fs::create_dir_all(&nested).unwrap();

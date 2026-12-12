@@ -66,3 +66,32 @@ export function loadPreviewFont(path: string): Promise<string> {
   }
   return loaded;
 }
+
+// The CSS font family that draws with a font: the chosen file, which may not
+// be installed, or else the font's name. Call it while a component starts.
+export function previewFamily(font: { fontName: string; fontPath: string } | undefined) {
+  let loaded = $state<string | null>(null);
+  $effect(() => {
+    const path = font?.fontPath;
+    loaded = null;
+    if (path && isTauri()) {
+      let stale = false;
+      loadPreviewFont(path).then(
+        (family) => {
+          if (!stale) {
+            loaded = family;
+          }
+        },
+        () => {},
+      );
+      return () => {
+        stale = true;
+      };
+    }
+  });
+  return {
+    get family() {
+      return [loaded, font?.fontName].filter(Boolean).map((name) => `"${name}"`).join(", ") || undefined;
+    },
+  };
+}

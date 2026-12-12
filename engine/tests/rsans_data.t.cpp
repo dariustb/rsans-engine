@@ -1674,3 +1674,76 @@ TEST(ProjectDataTest, ToJsonKeepsAnchoredAndEndSetWordsAndOmitsTheFlagsOtherwise
     EXPECT_EQ(j["tokens"][0]["endSet"], true);
     EXPECT_FALSE(j["tokens"][1].contains("endSet"));
 }
+
+TEST(ProjectDataTest, ProjectDataConstructorParsesTextColorsGivenThem) {
+    // Given
+    const std::string inputJson = R"({
+        "header": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "title": "T", "titleSize": 64, "artist": "A", "artistSize": 36, "media": "c.png", "textColor": "#FFFFFF"},
+        "audio": {"path": "test.wav", "length": 10},
+        "video": {"width": 1080, "height": 1920, "background": "#000000"},
+        "layout": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "fontSize": 48, "lineHeight": 60, "textColor": "#EEDDCC"},
+        "model": {"path": "models/base.bin"},
+        "colorSwatch": [],
+        "tokens": []
+    })";
+
+    // When
+    const ProjectData data(inputJson);
+    const json j = json::parse(data.toJson());
+
+    // Then
+    EXPECT_EQ(data.header.textColor, "#FFFFFF");
+    EXPECT_EQ(data.layout.textColor, "#EEDDCC");
+    EXPECT_EQ(j["header"]["textColor"], "#FFFFFF");
+    EXPECT_EQ(j["layout"]["textColor"], "#EEDDCC");
+}
+
+TEST(ProjectDataTest, ToJsonOmitsTextColorsGivenNone) {
+    // Given
+    const std::string inputJson = R"({
+        "header": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "title": "T", "titleSize": 64, "artist": "A", "artistSize": 36, "media": "c.png", "textColor": null},
+        "audio": {"path": "test.wav", "length": 10},
+        "video": {"width": 1080, "height": 1920, "background": "#000000"},
+        "layout": {"fontName": "Arial", "fontPath": "fonts/arial.ttf", "fontSize": 48, "lineHeight": 60},
+        "model": {"path": "models/base.bin"},
+        "colorSwatch": [],
+        "tokens": []
+    })";
+
+    // When
+    const ProjectData data(inputJson);
+    const json j = json::parse(data.toJson());
+
+    // Then: left out, for the default
+    EXPECT_TRUE(data.header.textColor.empty());
+    EXPECT_FALSE(j["header"].contains("textColor"));
+    EXPECT_FALSE(j["layout"].contains("textColor"));
+}
+
+TEST_F(ProjectValidationTest, ReportsTextColorsThatArentHexColors) {
+    // Given
+    project.header.textColor = "white";
+    project.layout.textColor = "#FFF";
+
+    // When
+    const std::vector<ValidationError> errors = project.validate();
+
+    // Then
+    EXPECT_TRUE(hasErrorFor(errors, "header.textColor"));
+    EXPECT_TRUE(hasErrorFor(errors, "layout.textColor"));
+}
+
+TEST_F(ProjectValidationTest, AcceptsHexTextColorsAndNone) {
+    for (const std::string color : {"", "#ffffff", "#1A2B3C"}) {
+        // Given
+        project.header.textColor = color;
+        project.layout.textColor = color;
+
+        // When
+        const std::vector<ValidationError> errors = project.validate();
+
+        // Then
+        EXPECT_FALSE(hasErrorFor(errors, "header.textColor")) << color;
+        EXPECT_FALSE(hasErrorFor(errors, "layout.textColor")) << color;
+    }
+}

@@ -11,9 +11,9 @@ npm install
 
 The app runs the engine, `rsans-engine`, as a sidecar, so build the engine first from the repository root (see the main readme):
 ```sh
-cmake -S . -B build && cmake --build build
+cmake -S engine -B engine/build && cmake --build engine/build
 ```
-Building the app copies `build/engine/rsans-engine` into `src-tauri/binaries/`, where Tauri bundles it from. Set `RSANS_ENGINE` to use another `rsans-engine` binary. In a plain browser (`npm run dev` without Tauri) there's no engine, so runs are simulated.
+Building the app copies `engine/build/src/rsans-engine` into `src-tauri/binaries/`, where Tauri bundles it from. Set `RSANS_ENGINE` to use another `rsans-engine` binary. In a plain browser (`npm run dev` without Tauri) there's no engine, so runs are simulated.
 
 ## Commands
 Run these from this folder:

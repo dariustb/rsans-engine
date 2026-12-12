@@ -51,6 +51,16 @@
 
     if (event.ctrlKey || event.metaKey) {
       const key = event.key.toLowerCase();
+      // Undo and redo the words' edits; a text box keeps its own
+      if ((key === "z" || key === "y") && !event.altKey && !inField) {
+        event.preventDefault();
+        if (key === "y" || event.shiftKey) {
+          ws.redo();
+        } else {
+          ws.undo();
+        }
+        return;
+      }
       const actions: Record<string, () => void> = {
         n: () => ws.newProject(),
         o: () => ws.openProject(),
