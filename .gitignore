@@ -23,6 +23,9 @@ engine/models/
 examples/
 *.ass
 *.json
+!docs/package.json
+!docs/package-lock.json
+!docs/tsconfig.json
 *.mp4
 *.mp3
 *.wav

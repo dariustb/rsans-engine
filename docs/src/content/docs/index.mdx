@@ -1,0 +1,32 @@
+---
+title: RSANS
+description: Turn a song into a karaoke-style lyric video, offline.
+template: splash
+hero:
+  tagline: Turn a song into a karaoke-style lyric video. Everything runs offline, on your own computer.
+  actions:
+    - text: Get started
+      link: /start/overview/
+      icon: right-arrow
+    - text: View on GitHub
+      link: https://github.com/dariustb/rsans
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+<CardGrid stagger>
+	<Card title="Hears the words" icon="seti:audio">
+		Offline speech recognition (whisper.cpp) writes down each word of the song and when it's sung.
+	</Card>
+	<Card title="Finds the rhymes" icon="star">
+		The CMU Pronouncing Dictionary groups rhyming words, and each group gets its own color.
+	</Card>
+	<Card title="Makes the video" icon="seti:video">
+		FFmpeg renders the cover, the title and the lyrics, which scroll and light up word by word.
+	</Card>
+	<Card title="Two ways to use it" icon="laptop">
+		The desktop app, `rsans`, with a live preview; or the command line, `rsans-engine`, for scripts.
+	</Card>
+</CardGrid>

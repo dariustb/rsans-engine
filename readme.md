@@ -296,10 +296,10 @@ Tests that run FFmpeg are skipped if `ffmpeg` is not on the `PATH`. The export t
 - Downloading models from the UI needs internet access, `sh`, and curl or wget; everything else runs offline
 
 <!-- CI Test Badges -->
-[repo-size]:   https://img.shields.io/github/repo-size/dariustb/rsans-engine
-[engine-svg]:  https://github.com/dariustb/rsans-engine/actions/workflows/engine.yml/badge.svg
-[engine-url]:  https://github.com/dariustb/rsans-engine/actions/workflows/engine.yml
-[gui-svg]:     https://github.com/dariustb/rsans-engine/actions/workflows/gui.yml/badge.svg
-[gui-url]:     https://github.com/dariustb/rsans-engine/actions/workflows/gui.yml
-[codecov-svg]: https://codecov.io/gh/dariustb/rsans-engine/graph/badge.svg
-[codecov-url]: https://codecov.io/gh/dariustb/rsans-engine
+[repo-size]:   https://img.shields.io/github/repo-size/dariustb/rsans
+[engine-svg]:  https://github.com/dariustb/rsans/actions/workflows/engine.yml/badge.svg
+[engine-url]:  https://github.com/dariustb/rsans/actions/workflows/engine.yml
+[gui-svg]:     https://github.com/dariustb/rsans/actions/workflows/gui.yml/badge.svg
+[gui-url]:     https://github.com/dariustb/rsans/actions/workflows/gui.yml
+[codecov-svg]: https://codecov.io/gh/dariustb/rsans/graph/badge.svg
+[codecov-url]: https://codecov.io/gh/dariustb/rsans
