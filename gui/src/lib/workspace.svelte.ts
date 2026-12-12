@@ -134,13 +134,17 @@ function fitBetween(first: Token, words: Token[], oldFrom: number, oldTo: number
       word.endMs = map(word.endMs);
     }
   } else {
-    const slot = span / (words.length + 1);
-    first.endMs = Math.round(newFrom + slot);
-    words.forEach((word, i) => {
-      word.startMs = Math.round(newFrom + (i + 1) * slot);
-      word.endMs = Math.round(newFrom + (i + 2) * slot);
-    });
+    spreadEvenly([first, ...words], newFrom, newTo);
   }
+}
+
+// Gives each word an equal share of [from, to], one after another
+function spreadEvenly(words: Token[], from: number, to: number) {
+  const slot = (to - from) / words.length;
+  words.forEach((word, i) => {
+    word.startMs = Math.round(from + i * slot);
+    word.endMs = Math.round(from + (i + 1) * slot);
+  });
 }
 
 export interface ConfirmRequest {
@@ -986,12 +990,23 @@ class Workspace {
       token.startMs = newStart;
       fitBetween(token, words, oldStart, tokens[after].startMs, newStart, tokens[after].startMs);
     } else {
+      // Shifted along, unless that would run past the end of the song, where
+      // they'd pile up with no length, or they're piled up there already: then
+      // they share what's left of the song evenly
       const shift = newStart - oldStart;
-      for (const t of tokens.slice(index)) {
-        t.startMs = Math.min(t.startMs + shift, songEnd);
-        t.endMs = Math.min(t.endMs + shift, songEnd);
+      const rest = tokens.slice(index);
+      const last = rest[rest.length - 1];
+      const overflows = Math.max(...rest.map((t) => t.endMs)) + shift > songEnd;
+      const piledAtEnd = rest.length > 1 && last.startMs >= songEnd;
+      if ((overflows || piledAtEnd) && newStart < songEnd) {
+        spreadEvenly(rest, newStart, songEnd);
+      } else {
+        for (const t of rest) {
+          t.startMs = Math.min(t.startMs + shift, songEnd);
+          t.endMs = Math.min(t.endMs + shift, songEnd);
+        }
+        token.startMs = newStart;
       }
-      token.startMs = newStart;
     }
 
     token.anchored = true;

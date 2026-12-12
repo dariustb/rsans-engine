@@ -246,6 +246,34 @@ describe("anchorWordStart", () => {
     expect(ws.tokens[1].anchored).toBe(true);
   });
 
+  it("spreads the words after it evenly to the end of the song, rather than piling them up there", () => {
+    open(fourWords(), 2);
+    ws.anchorWordStart(1, 1700);
+    expect(timings()).toEqual([
+      [0, 500],
+      [1700, 1800],
+      [1800, 1900],
+      [1900, 2000],
+    ]);
+  });
+
+  it("spreads words already piled up at the end once a later start is set", () => {
+    open([word(1, "a", 0, 500), word(2, "b", 2000, 2000), word(3, "c", 2000, 2000), word(4, "d", 2000, 2000)], 2);
+    ws.anchorWordStart(1, 1400);
+    expect(timings()).toEqual([
+      [0, 500],
+      [1400, 1600],
+      [1600, 1800],
+      [1800, 2000],
+    ]);
+  });
+
+  it("still just shifts the words after it when they fit in the song", () => {
+    open(fourWords(), 3);
+    ws.anchorWordStart(1, 700);
+    expect(timings()[3]).toEqual([1700, 2200]);
+  });
+
   it("pushes back the words before it where they'd overlap", () => {
     open(fourWords());
     ws.anchorWordStart(2, 600);

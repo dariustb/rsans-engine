@@ -26,7 +26,7 @@ Changing or adding words doesn't update the rhyme colors, so the Rhymes step is 
 Play the song and press `S` as a word is sung: its start is set at the playhead and **pinned** there. Pinned words act as anchors:
 
 - Words between two anchors are stretched to fit between them, keeping their spacing.
-- Words after the last anchor move along with it.
+- Words after the last anchor move along with it. If that would push them past the end of the song, they share the time left evenly instead.
 - Words before the first anchor are only pushed back where they'd overlap.
 
 A start can't be set before the anchor behind it or after the one ahead of it; clear that anchor first. **Reset timings** spreads every word evenly across the song, keeping the words, lines and rhyme groups, for syncing from scratch.
